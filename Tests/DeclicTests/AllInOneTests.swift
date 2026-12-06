@@ -102,3 +102,52 @@ final class TextRecognizerTests: XCTestCase {
         XCTAssertTrue(text.contains("2026"), "recognized: \(text)")
     }
 }
+
+final class BackdropTests: XCTestCase {
+    func testLayoutAddsPaddingAndCentersContent() {
+        var b = Backdrop()
+        b.enabled = true
+        b.padding = 0.1
+        let (canvas, rect) = Backdrop.layout(content: CGSize(width: 400, height: 400), backdrop: b)
+        XCTAssertEqual(canvas, CGSize(width: 480, height: 480))
+        XCTAssertEqual(rect, CGRect(x: 40, y: 40, width: 400, height: 400))
+    }
+
+    func testLayoutHonoursAspectRatio() {
+        var b = Backdrop()
+        b.enabled = true
+        b.padding = 0
+        b.aspect = AspectChoice.sixteenNine.rawValue
+        let (canvas, rect) = Backdrop.layout(content: CGSize(width: 900, height: 900), backdrop: b)
+        XCTAssertEqual(canvas.width / canvas.height, 16.0 / 9.0, accuracy: 0.01)
+        XCTAssertEqual(canvas.height, 900)
+        XCTAssertEqual(rect.midX, canvas.width / 2, accuracy: 1)
+    }
+
+    func testApplyProducesCanvasSizedImage() throws {
+        let ctx = try XCTUnwrap(CGContext(data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+        let image = try XCTUnwrap(ctx.makeImage())
+        var b = Backdrop()
+        b.enabled = true
+        b.padding = 0.2
+        let out = b.apply(to: image, scale: 2)
+        let expected = Backdrop.layout(content: CGSize(width: 200, height: 100), backdrop: b).canvas
+        XCTAssertEqual(out.width, Int(expected.width))
+        XCTAssertEqual(out.height, Int(expected.height))
+        b.enabled = false
+        XCTAssertEqual(b.apply(to: image, scale: 2).width, 200)
+    }
+
+    func testCodableRoundTrip() throws {
+        var b = Backdrop()
+        b.enabled = true
+        b.kind = .solid
+        b.color = "#123456"
+        let data = try JSONEncoder().encode(b)
+        XCTAssertEqual(try JSONDecoder().decode(Backdrop.self, from: data), b)
+    }
+}

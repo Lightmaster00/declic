@@ -45,3 +45,18 @@ extension S {
     static var large: String { tr("Large", "Grande", "Grande", "Groß", "大") }
     static var studioMode: String { tr("Studio Mode (edit after recording)", "Mode Studio (montage après l'enregistrement)", "Modo Estudio (editar tras grabar)", "Studio-Modus (danach bearbeiten)", "スタジオモード (収録後に編集)") }
 }
+
+/// Strings for backgrounds (screenshots and Studio).
+extension S {
+    static var beautify: String { tr("Beautify", "Embellir", "Embellecer", "Verschönern", "装飾") }
+    static var beautifyHelp: String {
+        tr("Background, padding, rounded corners and shadow", "Arrière-plan, marges, coins arrondis et ombre",
+           "Fondo, márgenes, esquinas redondeadas y sombra", "Hintergrund, Rand, abgerundete Ecken und Schatten",
+           "背景、余白、角丸、影")
+    }
+    static var background: String { tr("Background", "Arrière-plan", "Fondo", "Hintergrund", "背景") }
+    static var padding: String { tr("Padding", "Marges", "Márgenes", "Rand", "余白") }
+    static var corners: String { tr("Corners", "Coins", "Esquinas", "Ecken", "角丸") }
+    static var shadow: String { tr("Shadow", "Ombre", "Sombra", "Schatten", "影") }
+    static var aspectAuto: String { tr("Automatic", "Automatique", "Automático", "Automatisch", "自動") }
+}

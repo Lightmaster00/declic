@@ -102,6 +102,10 @@ final class EditorState: ObservableObject {
     @Published var draft: Annotation?
     @Published var cropRect: CGRect?
     @Published var toast: String?
+    /// Background, padding, corners and shadow around the screenshot (remembered).
+    @Published var backdrop = Backdrop.saved {
+        didSet { Backdrop.saved = backdrop }
+    }
     /// Zoom relative to the fitted image (1 = fit), and view offset in points.
     @Published var zoom: CGFloat = 1
     @Published var pan: CGPoint = .zero
@@ -236,6 +240,17 @@ final class EditorState: ObservableObject {
 
     // MARK: Export
 
+    /// Image as exported: annotations, then the backdrop.
+    func renderFinal() -> CGImage? {
+        guard let flat = renderFlattened() else { return nil }
+        return backdrop.apply(to: flat, scale: pixelScale)
+    }
+
+    /// Size of the exported image (pixels).
+    var finalSize: CGSize {
+        backdrop.enabled ? Backdrop.layout(content: imageSize, backdrop: backdrop).canvas : imageSize
+    }
+
     func renderFlattened() -> CGImage? {
         let w = image.width, h = image.height
         let space: CGColorSpace = {
@@ -255,13 +270,13 @@ final class EditorState: ObservableObject {
     }
 
     func copyToClipboard() {
-        guard let img = renderFlattened() else { return }
+        guard let img = renderFinal() else { return }
         Clipboard.copy(image: img, scale: pixelScale)
         flash(S.copied)
     }
 
     func saveToFolder() {
-        guard let img = renderFlattened() else { return }
+        guard let img = renderFinal() else { return }
         do {
             let url = try FileUtil.savePNG(img)
             flash(S.saved(url.lastPathComponent))
@@ -271,7 +286,7 @@ final class EditorState: ObservableObject {
     }
 
     func saveAs(from window: NSWindow?) {
-        guard let img = renderFlattened() else { return }
+        guard let img = renderFinal() else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         panel.nameFieldStringValue = "\(S.screenshotPrefix) \(FileUtil.timestamp()).png"

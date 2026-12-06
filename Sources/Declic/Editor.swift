@@ -44,7 +44,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
 
     /// Scale (points per image pixel) when the image fits the window.
     private var fitScale: CGFloat {
-        let size = state.imageSize
+        let size = state.finalSize
         let avail = bounds.insetBy(dx: 36, dy: 36)
         guard size.width > 0, size.height > 0, avail.width > 0, avail.height > 0 else { return 1 }
         return min(avail.width / size.width, avail.height / size.height, 1 / state.pixelScale)
@@ -184,25 +184,55 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
 
         let r = imageRect
         guard r.width > 0 else { return }
+        let backdrop = state.backdrop
+        var imageClip = CGPath(rect: r, transform: nil)
 
-        // Drop shadow under the image.
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: 6), blur: 24, color: NSColor.black.withAlphaComponent(0.55).cgColor)
-        ctx.setFillColor(NSColor(calibratedWhite: 0.2, alpha: 1).cgColor)
-        ctx.fill(r)
-        ctx.restoreGState()
+        if backdrop.enabled {
+            // Live preview of the backdrop: background, then the rounded image with its shadow.
+            let s = viewScale
+            let layout = Backdrop.layout(content: state.imageSize, backdrop: backdrop)
+            let frame = CGRect(x: r.minX - layout.content.minX * s, y: r.minY - layout.content.minY * s,
+                               width: layout.canvas.width * s, height: layout.canvas.height * s)
+            if backdrop.kind == .transparent {
+                ctx.setFillColor(NSColor(calibratedWhite: 0.16, alpha: 1).cgColor)
+                ctx.fill(frame)
+            }
+            backdrop.drawBackground(in: ctx, rect: frame, flipped: true)
+            let radius = min(CGFloat(backdrop.cornerRadius) * state.pixelScale * s, r.width / 2, r.height / 2)
+            imageClip = CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            if backdrop.shadow > 0 {
+                let sh = backdrop.shadowStyle(for: state.imageSize, scale: state.pixelScale)
+                ctx.saveGState()
+                ctx.setShadow(offset: CGSize(width: 0, height: -sh.offset * s), blur: sh.blur * s,
+                              color: NSColor.black.withAlphaComponent(sh.alpha).cgColor)
+                ctx.addPath(imageClip)
+                ctx.setFillColor(NSColor.black.cgColor)
+                ctx.fillPath()
+                ctx.restoreGState()
+            }
+        } else {
+            // Drop shadow under the image.
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 0, height: 6), blur: 24, color: NSColor.black.withAlphaComponent(0.55).cgColor)
+            ctx.setFillColor(NSColor(calibratedWhite: 0.2, alpha: 1).cgColor)
+            ctx.fill(r)
+            ctx.restoreGState()
+        }
 
         ctx.saveGState()
-        ctx.clip(to: r)
+        ctx.addPath(imageClip)
+        ctx.clip()
         ctx.translateBy(x: r.minX, y: r.minY)
         ctx.scaleBy(x: viewScale, y: viewScale)
         ctx.interpolationQuality = .high
         AnnotationRenderer.draw(state: state, in: ctx, includeDraft: true, showSelection: state.tool == .select)
         ctx.restoreGState()
 
-        ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.08).cgColor)
-        ctx.setLineWidth(1)
-        ctx.stroke(r.insetBy(dx: -0.5, dy: -0.5))
+        if !backdrop.enabled {
+            ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.08).cgColor)
+            ctx.setLineWidth(1)
+            ctx.stroke(r.insetBy(dx: -0.5, dy: -0.5))
+        }
 
         if let crop = state.cropRect {
             let o = toView(crop.origin)
@@ -489,7 +519,7 @@ struct EditorView: View {
             Rectangle().fill(Color.black.opacity(0.5)).frame(height: 1)
             CanvasRepresentable(canvas: canvas)
                 .overlay(alignment: .bottomLeading) {
-                    Text("\(state.image.width) × \(state.image.height) px")
+                    Text("\(Int(state.finalSize.width)) × \(Int(state.finalSize.height)) px")
                         .font(.system(size: 11, weight: .medium).monospacedDigit())
                         .foregroundColor(.white.opacity(0.7))
                         .padding(.horizontal, 9)
@@ -576,6 +606,8 @@ struct EditorView: View {
                     .help("\(S.redo) (⇧⌘Z)")
             }
             .fixedSize()
+
+            BackdropButton(state: state)
 
             Spacer(minLength: 8)
 
@@ -719,5 +751,23 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         EditorWindowController.instances.removeAll { $0 === self }
+    }
+}
+
+/// Header button opening the "Beautify" settings.
+struct BackdropButton: View {
+    @ObservedObject var state: EditorState
+    @State private var open = false
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Label(S.beautify, systemImage: state.backdrop.enabled ? "sparkles.rectangle.stack.fill" : "sparkles.rectangle.stack")
+        }
+        .help(S.beautifyHelp)
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            BackdropControls(backdrop: $state.backdrop)
+                .padding(16)
+                .frame(width: 300)
+        }
     }
 }
