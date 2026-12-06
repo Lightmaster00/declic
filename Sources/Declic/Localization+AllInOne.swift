@@ -33,3 +33,15 @@ extension S {
            "Texterkennung fehlgeschlagen", "テキスト認識に失敗しました")
     }
 }
+
+/// Strings for sound, camera and Studio recordings.
+extension S {
+    static var microphone: String { tr("Microphone", "Micro", "Micrófono", "Mikrofon", "マイク") }
+    static var systemAudio: String { tr("Record System Sound", "Enregistrer le son du Mac", "Grabar el sonido del Mac", "Systemton aufnehmen", "システムサウンドを収録") }
+    static var camera: String { tr("Camera", "Caméra", "Cámara", "Kamera", "カメラ") }
+    static var cameraSize: String { tr("Camera Size", "Taille de la caméra", "Tamaño de la cámara", "Kameragröße", "カメラのサイズ") }
+    static var small: String { tr("Small", "Petite", "Pequeño", "Klein", "小") }
+    static var medium: String { tr("Medium", "Moyenne", "Mediano", "Mittel", "中") }
+    static var large: String { tr("Large", "Grande", "Grande", "Groß", "大") }
+    static var studioMode: String { tr("Studio Mode (edit after recording)", "Mode Studio (montage après l'enregistrement)", "Modo Estudio (editar tras grabar)", "Studio-Modus (danach bearbeiten)", "スタジオモード (収録後に編集)") }
+}

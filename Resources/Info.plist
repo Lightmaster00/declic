@@ -36,10 +36,16 @@
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Declic shows your camera in a bubble while you record your screen.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Declic saves your screenshots and recordings to the Desktop.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Declic records your voice with your screen recordings.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Declic creates captions for your recordings, on your Mac.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Declic</string>
 	<key>NSScreenCaptureUsageDescription</key>

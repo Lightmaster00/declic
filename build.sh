@@ -160,7 +160,7 @@ fi
 # Developer ID certificate (distribution): hardened runtime + timestamp, required for notarization.
 EXTRA_SIGN_FLAGS=()
 if [[ "$SIGN_ID" == Developer\ ID* ]]; then
-    EXTRA_SIGN_FLAGS=(--options runtime --timestamp)
+    EXTRA_SIGN_FLAGS=(--options runtime --timestamp --entitlements Resources/Declic.entitlements)
 fi
 if ! codesign --force --deep --sign "$SIGN_ID" --identifier "$BUNDLE_ID" ${EXTRA_SIGN_FLAGS[@]+"${EXTRA_SIGN_FLAGS[@]}"} "$APP" 2>/dev/null; then
     echo "⚠️  Could not sign with \"$SIGN_ID\"; using an ad-hoc signature instead (permissions will be asked again)."

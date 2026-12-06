@@ -8,7 +8,8 @@ import UniformTypeIdentifiers
 
 // MARK: - Video stream writer
 
-/// Receives SCStream frames and writes them as MP4 (H.264) with AVAssetWriter.
+/// Receives SCStream frames (and sound) and writes them as MP4 (H.264 + AAC) with AVAssetWriter.
+/// System audio and the microphone are written as two tracks, mixed down after the recording.
 final class StreamWriter: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let url: URL
     var onUnexpectedStop: (@Sendable () -> Void)?
@@ -16,12 +17,19 @@ final class StreamWriter: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     private let queue = DispatchQueue(label: "com.lightmaster.declic.recorder")
     private let assetWriter: AVAssetWriter
     private let input: AVAssetWriterInput
+    private let systemAudioInput: AVAssetWriterInput?
+    private let micInput: AVAssetWriterInput?
     private var stream: SCStream?
     private var sessionStarted = false
     private var lastPTS: CMTime = .invalid
     private var lastArrival: TimeInterval = 0
+    /// Host time (seconds) of the first frame: time zero of the video.
+    private(set) var startHostTime: Double?
 
-    init(url: URL, width: Int, height: Int, fps: Int, bitsPerPixel: Double) throws {
+    var hasAudio: Bool { systemAudioInput != nil || micInput != nil }
+
+    init(url: URL, width: Int, height: Int, fps: Int, bitsPerPixel: Double,
+         systemAudio: Bool = false, microphone: Bool = false) throws {
         self.url = url
         try? FileManager.default.removeItem(at: url)
         assetWriter = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -38,21 +46,56 @@ final class StreamWriter: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         ]
         input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = true
+        systemAudioInput = systemAudio ? Self.audioInput(channels: 2) : nil
+        micInput = microphone ? Self.audioInput(channels: 1) : nil
         super.init()
         guard assetWriter.canAdd(input) else { throw CaptureError.writerSetup }
         assetWriter.add(input)
+        for audio in [systemAudioInput, micInput].compactMap({ $0 }) {
+            guard assetWriter.canAdd(audio) else { throw CaptureError.writerSetup }
+            assetWriter.add(audio)
+        }
+    }
+
+    private static func audioInput(channels: Int) -> AVAssetWriterInput {
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 48_000,
+            AVNumberOfChannelsKey: channels,
+            AVEncoderBitRateKey: channels == 1 ? 96_000 : 160_000,
+        ]
+        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
+        input.expectsMediaDataInRealTime = true
+        return input
     }
 
     func start(filter: SCContentFilter, configuration: SCStreamConfiguration) async throws {
+        if systemAudioInput != nil {
+            configuration.capturesAudio = true
+            configuration.excludesCurrentProcessAudio = true
+            configuration.sampleRate = 48_000
+            configuration.channelCount = 2
+        }
         let s = SCStream(filter: filter, configuration: configuration, delegate: self)
         try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+        if systemAudioInput != nil {
+            try s.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
+        }
         guard assetWriter.startWriting() else { throw assetWriter.error ?? CaptureError.writerSetup }
         stream = s
         try await s.startCapture()
     }
 
+    /// Queue on which microphone buffers must be delivered.
+    var sampleQueue: DispatchQueue { queue }
+
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, sampleBuffer.isValid else { return }
+        guard sampleBuffer.isValid else { return }
+        if type == .audio {
+            appendAudio(sampleBuffer, to: systemAudioInput)
+            return
+        }
+        guard type == .screen else { return }
         guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false)
                 as? [[SCStreamFrameInfo: Any]],
               let rawStatus = attachments.first?[.status] as? Int,
@@ -63,12 +106,26 @@ final class StreamWriter: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         if !sessionStarted {
             assetWriter.startSession(atSourceTime: pts)
             sessionStarted = true
+            startHostTime = pts.seconds
         }
         if input.isReadyForMoreMediaData {
             _ = input.append(sampleBuffer)
             lastPTS = pts
             lastArrival = ProcessInfo.processInfo.systemUptime
         }
+    }
+
+    /// Microphone buffer (call on `sampleQueue`).
+    func appendMicrophone(_ sampleBuffer: CMSampleBuffer) {
+        appendAudio(sampleBuffer, to: micInput)
+    }
+
+    private func appendAudio(_ sampleBuffer: CMSampleBuffer, to input: AVAssetWriterInput?) {
+        // Sound starts with the first image (earlier samples would precede the video).
+        guard let input, sessionStarted, let start = startHostTime,
+              sampleBuffer.presentationTimeStamp.seconds >= start,
+              input.isReadyForMoreMediaData else { return }
+        _ = input.append(sampleBuffer)
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
@@ -92,12 +149,17 @@ final class StreamWriter: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
                 let tail = max(0, ProcessInfo.processInfo.systemUptime - self.lastArrival)
                 let end = CMTimeAdd(self.lastPTS, CMTime(seconds: tail, preferredTimescale: 600))
                 self.input.markAsFinished()
+                self.systemAudioInput?.markAsFinished()
+                self.micInput?.markAsFinished()
                 self.assetWriter.endSession(atSourceTime: end)
                 self.assetWriter.finishWriting { cont.resume(returning: true) }
             }
         }
         guard finished, assetWriter.status == .completed else {
             throw assetWriter.error ?? CaptureError.emptyRecording
+        }
+        if systemAudioInput != nil && micInput != nil {
+            try await AudioMixdown.mixTracks(of: url)
         }
         return url
     }
@@ -145,12 +207,18 @@ final class RecordingHUDModel: ObservableObject {
 struct RecordingHUDView: View {
     @ObservedObject var model: RecordingHUDModel
     let onMode: (RecordModeChoice) -> Void
+    let onCameraChange: () -> Void
     let onRecord: () -> Void
     let onClose: () -> Void
 
     @AppStorage(PrefKey.recCountdown) private var countdown = 0
     @AppStorage(PrefKey.recCursor) private var cursor = true
     @AppStorage(PrefKey.showClicks) private var clicks = true
+    @AppStorage(PrefKey.recMicrophone) private var microphone = ""
+    @AppStorage(PrefKey.recSystemAudio) private var systemAudio = false
+    @AppStorage(PrefKey.recCamera) private var camera = ""
+    @AppStorage(PrefKey.recCameraSize) private var cameraSize = 200.0
+    @AppStorage(PrefKey.recStudio) private var studio = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -183,6 +251,25 @@ struct RecordingHUDView: View {
                 }
                 Toggle(S.showCursor, isOn: $cursor)
                 Toggle(S.showClicks, isOn: $clicks)
+                Divider()
+                Picker(S.microphone, selection: $microphone) {
+                    Text(S.none).tag("")
+                    ForEach(MediaDevices.microphones(), id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) }
+                }
+                Toggle(S.systemAudio, isOn: $systemAudio)
+                Divider()
+                Picker(S.camera, selection: $camera) {
+                    Text(S.none).tag("")
+                    ForEach(MediaDevices.cameras(), id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) }
+                }
+                Picker(S.cameraSize, selection: $cameraSize) {
+                    Text(S.small).tag(140.0)
+                    Text(S.medium).tag(200.0)
+                    Text(S.large).tag(280.0)
+                }
+                .disabled(camera.isEmpty)
+                Divider()
+                Toggle(S.studioMode, isOn: $studio)
             } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 14, weight: .semibold))
@@ -192,7 +279,20 @@ struct RecordingHUDView: View {
             .fixedSize()
             .frame(width: 32, height: 32)
             .background(GlassFill(shape: Circle()))
+            .overlay(alignment: .topTrailing) {
+                // Microphone, system sound, camera or Studio on: shown on the options button.
+                if !microphone.isEmpty || systemAudio || !camera.isEmpty || studio {
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 9, height: 9)
+                        .overlay(Circle().strokeBorder(Color.black.opacity(0.4), lineWidth: 1))
+                        .offset(x: 1, y: -1)
+                        .allowsHitTesting(false)
+                }
+            }
             .help(S.options)
+            .onChange(of: camera) { _, _ in onCameraChange() }
+            .onChange(of: cameraSize) { _, _ in onCameraChange() }
 
             HUDTextButton(title: S.record, symbol: "record.circle", color: .red, enabled: model.ready, action: onRecord)
                 .help("\(S.record) (↩)")
@@ -378,6 +478,7 @@ final class RecordingController {
 
     // Recording
     private var writer: StreamWriter?
+    private var microphone: MicrophoneRecorder?
     private var format: RecordingFormat = .mp4
     private var controlPanel: FloatingPanel?
     private var borderWindow: NSWindow?
@@ -413,6 +514,11 @@ final class RecordingController {
         let view = RecordingHUDView(
             model: hudModel,
             onMode: { [weak self] mode in self?.activate(mode) },
+            onCameraChange: { [weak self] in
+                guard let self else { return }
+                CameraBubble.shared.update(on: self.hudScreen ?? NSScreen.underMouse)
+                self.hudPanel?.orderFrontRegardless()
+            },
             onRecord: { [weak self] in self?.startRecording() },
             onClose: { [weak self] in self?.closeChooser() }
         )
@@ -436,6 +542,7 @@ final class RecordingController {
         hudPanel = panel
 
         registerHUDKeys()
+        CameraBubble.shared.update(on: screen)
         // App mode is never reopened automatically (the window is picked every time).
         let last = Prefs.shared.recLastMode
         activate(last == .window ? .area : last)
@@ -542,7 +649,8 @@ final class RecordingController {
         windowHighlight = nil
     }
 
-    private func closeChooser() {
+    private func closeChooser(keepCamera: Bool = false) {
+        if !keepCamera { CameraBubble.shared.hide() }
         closePickers()
         unregisterHUDKeys()
         hudPanel?.orderOut(nil)
@@ -554,7 +662,7 @@ final class RecordingController {
         guard let target, hudPanel != nil else { return }
         format = hudModel.format
         Prefs.shared.recLastFormat = format
-        closeChooser()
+        closeChooser(keepCamera: true)
         starting = true
         Task {
             await self.countdown(over: target.screenRect)
@@ -571,8 +679,9 @@ final class RecordingController {
     /// `area == nil` records the whole display.
     func record(area: AreaResult?, screen: NSScreen, format: RecordingFormat) {
         guard !isRecording, !starting else { return }
-        if hudPanel != nil { closeChooser() }
+        if hudPanel != nil { closeChooser(keepCamera: true) }
         let target: Target = area.map { .area($0) } ?? .screen(screen)
+        if !CameraBubble.shared.isVisible { CameraBubble.shared.update(on: screen) }
         if let area { lastArea = area }
         self.format = format
         Prefs.shared.recLastFormat = format
@@ -639,12 +748,26 @@ final class RecordingController {
                 config.showMouseClicks = prefs.showClicks
             }
 
+            // Sound only for videos (a GIF has none).
+            let wantsSound = format == .mp4
+            let systemAudio = wantsSound && prefs.recSystemAudio
+            var micAllowed = false
+            if wantsSound && !prefs.recMicrophone.isEmpty {
+                micAllowed = await MediaDevices.requestAccess(for: .audio)
+            }
+
             let url = FileUtil.newTempFolder().appendingPathComponent("\(S.recordingPrefix) \(FileUtil.timestamp()).mp4")
             let writer = try StreamWriter(url: url, width: config.width, height: config.height, fps: fps,
-                                          bitsPerPixel: prefs.recQuality == .high ? 5 : 2.5)
+                                          bitsPerPixel: prefs.recQuality == .high ? 5 : 2.5,
+                                          systemAudio: systemAudio, microphone: micAllowed)
             writer.onUnexpectedStop = {
                 Task { @MainActor in RecordingController.shared.stop(cancel: false) }
             }
+            if micAllowed, let mic = MicrophoneRecorder(deviceID: prefs.recMicrophone, writer: writer) {
+                await Task.detached { mic.start() }.value
+                microphone = mic
+            }
+            if case .area = target { CameraBubble.shared.place(inside: target.screenRect) }
             try await writer.start(filter: filter, configuration: config)
 
             self.writer = writer
@@ -653,8 +776,18 @@ final class RecordingController {
             showRecordingUI(screen: screen, border: border)
             onStateChange?()
         } catch {
+            stopMedia()
             Capturer.presentError(error)
         }
+    }
+
+    /// Stops the microphone and removes the camera bubble.
+    private func stopMedia() {
+        if let mic = microphone {
+            microphone = nil
+            DispatchQueue.global(qos: .userInitiated).async { mic.stop() }
+        }
+        CameraBubble.shared.hide()
     }
 
     func stop(cancel: Bool) {
@@ -665,6 +798,7 @@ final class RecordingController {
         timer = nil
         borderWindow?.orderOut(nil)
         borderWindow = nil
+        stopMedia()
         onStateChange?()
         let format = self.format
         let prefs = Prefs.shared

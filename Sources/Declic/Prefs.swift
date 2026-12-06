@@ -86,6 +86,11 @@ enum PrefKey {
     static let showClicks = "showClicks"
     static let recQuality = "rec.quality"
     static let recCountdown = "rec.countdown"
+    static let recMicrophone = "rec.microphone"
+    static let recSystemAudio = "rec.systemAudio"
+    static let recCamera = "rec.camera"
+    static let recCameraSize = "rec.cameraSize"
+    static let recStudio = "rec.studio"
     static let aioTimer = "aio.timer"
     static let aioAspect = "aio.aspect"
     static let recLastMode = "rec.lastMode"
@@ -135,6 +140,11 @@ final class Prefs {
             PrefKey.showClicks: true,
             PrefKey.recQuality: VideoQuality.high.rawValue,
             PrefKey.recCountdown: 0,
+            PrefKey.recMicrophone: "",
+            PrefKey.recSystemAudio: false,
+            PrefKey.recCamera: "",
+            PrefKey.recCameraSize: 200.0,
+            PrefKey.recStudio: false,
             PrefKey.recLastMode: RecordModeChoice.area.rawValue,
             PrefKey.recLastFormat: RecordingFormat.mp4.rawValue,
             PrefKey.gifFPS: 15,
@@ -214,6 +224,14 @@ final class Prefs {
     }
     var recQuality: VideoQuality { VideoQuality(rawValue: d.string(forKey: PrefKey.recQuality) ?? "") ?? .high }
     var recCountdown: Int { d.integer(forKey: PrefKey.recCountdown) }
+    /// Unique ID of the microphone to record, empty = none.
+    var recMicrophone: String { d.string(forKey: PrefKey.recMicrophone) ?? "" }
+    var recSystemAudio: Bool { d.bool(forKey: PrefKey.recSystemAudio) }
+    /// Unique ID of the camera shown in the bubble, empty = none.
+    var recCamera: String { d.string(forKey: PrefKey.recCamera) ?? "" }
+    var recCameraSize: CGFloat { CGFloat(max(120, min(400, d.double(forKey: PrefKey.recCameraSize)))) }
+    /// Studio mode: cursor recorded apart, then the video opens in the Studio editor.
+    var recStudio: Bool { d.bool(forKey: PrefKey.recStudio) }
     var recLastMode: RecordModeChoice {
         get { RecordModeChoice(rawValue: d.string(forKey: PrefKey.recLastMode) ?? "") ?? .area }
         set { d.set(newValue.rawValue, forKey: PrefKey.recLastMode) }

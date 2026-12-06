@@ -78,11 +78,12 @@ enum Capturer {
         return content.displays.first { $0.displayID == id }
     }
 
-    /// Filter for a whole display, without Declic's windows (except the desktop-icon cover).
+    /// Filter for a whole display, without Declic's windows (except the desktop-icon cover
+    /// and the camera bubble, which belong in the picture).
     static func displayFilter(_ display: SCDisplay, content: SCShareableContent) -> SCContentFilter {
         let pid = ProcessInfo.processInfo.processIdentifier
         let own = content.applications.filter { $0.processID == pid }
-        let covers = DesktopCover.windowIDs
+        let covers = DesktopCover.windowIDs.union(CameraBubble.shared.windowIDs)
         let keep = content.windows.filter { covers.contains($0.windowID) }
         return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: keep)
     }
