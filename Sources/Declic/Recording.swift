@@ -479,6 +479,8 @@ final class RecordingController {
     // Recording
     private var writer: StreamWriter?
     private var microphone: MicrophoneRecorder?
+    private var cursorRecorder: CursorRecorder?
+    private var studioProject: StudioProject?
     private var format: RecordingFormat = .mp4
     private var controlPanel: FloatingPanel?
     private var borderWindow: NSWindow?
@@ -740,12 +742,14 @@ final class RecordingController {
             config.width = Self.even(pixelWidth)
             config.height = Self.even(pixelHeight)
             config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
-            config.showsCursor = prefs.recCursor
+            // Studio: the cursor is recorded apart (smoothed, enlarged and zoomed in the editor).
+            let studio = prefs.recStudio && format == .mp4
+            config.showsCursor = studio ? false : prefs.recCursor
             config.pixelFormat = kCVPixelFormatType_32BGRA
             config.queueDepth = 6
             if case .window = target { config.ignoreShadowsSingleWindow = true }
             if #available(macOS 15.0, *) {
-                config.showMouseClicks = prefs.showClicks
+                config.showMouseClicks = studio ? false : prefs.showClicks
             }
 
             // Sound only for videos (a GIF has none).
@@ -768,6 +772,13 @@ final class RecordingController {
                 microphone = mic
             }
             if case .area = target { CameraBubble.shared.place(inside: target.screenRect) }
+            if studio {
+                let project = StudioProject.create()
+                let recorder = CursorRecorder(frame: target.screenRect, project: project)
+                recorder.start()
+                studioProject = project
+                cursorRecorder = recorder
+            }
             try await writer.start(filter: filter, configuration: config)
 
             self.writer = writer
@@ -777,6 +788,14 @@ final class RecordingController {
             onStateChange?()
         } catch {
             stopMedia()
+            if let recorder = cursorRecorder {
+                _ = recorder.finish(startHostTime: nil)
+                cursorRecorder = nil
+            }
+            if let project = studioProject {
+                try? FileManager.default.removeItem(at: project.folder)
+                studioProject = nil
+            }
             Capturer.presentError(error)
         }
     }
@@ -802,6 +821,18 @@ final class RecordingController {
         onStateChange?()
         let format = self.format
         let prefs = Prefs.shared
+        // Studio recording: the cursor stops with the screen.
+        var studio: (project: StudioProject, cursor: CursorTrack)?
+        if let recorder = cursorRecorder, let project = studioProject {
+            studio = (project, recorder.finish(startHostTime: writer.startHostTime))
+        }
+        cursorRecorder = nil
+        studioProject = nil
+        if cancel, let project = studio?.project {
+            try? FileManager.default.removeItem(at: project.folder)
+            studio = nil
+        }
+        let studioOutput = studio
 
         if format == .gif && !cancel {
             timerModel.processing = true
@@ -825,20 +856,36 @@ final class RecordingController {
                     output = gif
                 }
                 self.hideControlPanel()
-                Sound.shutter()
-                HistoryStore.shared.addVideo(output, isGIF: isGIF)
-                if prefs.recAfterCopy { Clipboard.copy(fileURL: output) }
-                if prefs.recAfterSave {
-                    do { try FileUtil.saveVideo(output, isGIF: isGIF) } catch { showError(S.saveFailed, error) }
+                if let studio = studioOutput {
+                    // Studio: the raw video joins its project, then the editor opens.
+                    let project = studio.project
+                    try? FileManager.default.removeItem(at: project.videoURL)
+                    try FileManager.default.moveItem(at: output, to: project.videoURL)
+                    project.save(cursor: studio.cursor)
+                    Sound.shutter()
+                    StudioWindowController.open(project)
+                    return
                 }
-                if prefs.recAfterQuickAccess {
-                    let thumbnail = await FileUtil.thumbnail(for: output, isGIF: isGIF)
-                    QuickAccessManager.shared.show(.video(output, isGIF: isGIF, thumbnail: thumbnail))
-                }
+                await self.deliverVideo(output, isGIF: isGIF)
             } catch {
                 self.hideControlPanel()
                 if !cancel { showError(S.recordingFailed, error) }
             }
+        }
+    }
+
+    /// Endpoint for every video: history + the actions chosen in settings.
+    func deliverVideo(_ output: URL, isGIF: Bool) async {
+        let prefs = Prefs.shared
+        Sound.shutter()
+        HistoryStore.shared.addVideo(output, isGIF: isGIF)
+        if prefs.recAfterCopy { Clipboard.copy(fileURL: output) }
+        if prefs.recAfterSave {
+            do { try FileUtil.saveVideo(output, isGIF: isGIF) } catch { showError(S.saveFailed, error) }
+        }
+        if prefs.recAfterQuickAccess {
+            let thumbnail = await FileUtil.thumbnail(for: output, isGIF: isGIF)
+            QuickAccessManager.shared.show(.video(output, isGIF: isGIF, thumbnail: thumbnail))
         }
     }
 

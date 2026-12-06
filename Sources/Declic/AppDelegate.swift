@@ -117,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         addAction(.history, to: menu)
         add(to: menu, S.openImage, "pencil.and.outline", #selector(openImage), shortcut: nil)
+        add(to: menu, S.openStudioProject, "film.stack", #selector(openStudioProject), shortcut: nil)
         add(to: menu, S.openFolder, "folder", #selector(openFolder), shortcut: nil)
 
         menu.addItem(.separator())
@@ -172,6 +173,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func stopRecording() { RecordingController.shared.stop(cancel: false) }
     @objc private func openSettings() { SettingsWindowController.show() }
     @objc private func updateApp() { Updater.checkNow() }
+
+    @objc private func openStudioProject() {
+        StudioWindowController.openProjectPanel()
+    }
 
     @objc private func openImage() {
         NSApp.activate(ignoringOtherApps: true)
