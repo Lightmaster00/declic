@@ -275,10 +275,10 @@ final class StudioDocument: ObservableObject {
 @MainActor
 final class StudioWindowController: NSWindowController, NSWindowDelegate {
     private static var instances: [StudioWindowController] = []
-    let document: StudioDocument
+    let studio: StudioDocument
 
     static func open(_ project: StudioProject) {
-        if let existing = instances.first(where: { $0.document.project.folder == project.folder }) {
+        if let existing = instances.first(where: { $0.studio.project.folder == project.folder }) {
             NSApp.activate(ignoringOtherApps: true)
             existing.window?.makeKeyAndOrderFront(nil)
             return
@@ -312,7 +312,7 @@ final class StudioWindowController: NSWindowController, NSWindowDelegate {
     private var keyMonitor: Any?
 
     init(project: StudioProject) {
-        document = StudioDocument(project: project)
+        studio = StudioDocument(project: project)
         let visible = NSScreen.underMouse.visibleFrame
         let size = CGSize(width: min(1360, visible.width * 0.94), height: min(860, visible.height * 0.92))
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
@@ -325,7 +325,7 @@ final class StudioWindowController: NSWindowController, NSWindowDelegate {
         window.backgroundColor = NSColor(calibratedWhite: 0.1, alpha: 1)
         window.isReleasedWhenClosed = false
         window.minSize = CGSize(width: 1000, height: 640)
-        window.contentView = NSHostingView(rootView: StudioView(document: document))
+        window.contentView = NSHostingView(rootView: StudioView(document: studio))
         window.center()
         super.init(window: window)
         window.delegate = self
@@ -336,8 +336,8 @@ final class StudioWindowController: NSWindowController, NSWindowDelegate {
                       !(window.firstResponder is NSText),
                       event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return event }
                 switch Int(event.keyCode) {
-                case 49: self.document.togglePlay(); return nil
-                case 51, 117: self.document.deleteSelection(); return nil
+                case 49: self.studio.togglePlay(); return nil
+                case 51, 117: self.studio.deleteSelection(); return nil
                 default: return event
                 }
             }
@@ -349,7 +349,7 @@ final class StudioWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
-        document.stop()
+        studio.stop()
         StudioWindowController.instances.removeAll { $0 === self }
     }
 }

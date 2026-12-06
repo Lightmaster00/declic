@@ -55,7 +55,6 @@ extension S {
            "背景、余白、角丸、影")
     }
     static var background: String { tr("Background", "Arrière-plan", "Fondo", "Hintergrund", "背景") }
-    static var padding: String { tr("Padding", "Marges", "Márgenes", "Rand", "余白") }
     static var corners: String { tr("Corners", "Coins", "Esquinas", "Ecken", "角丸") }
     static var shadow: String { tr("Shadow", "Ombre", "Sombra", "Schatten", "影") }
     static var aspectAuto: String { tr("Automatic", "Automatique", "Automático", "Automatisch", "自動") }

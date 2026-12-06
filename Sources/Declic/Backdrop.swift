@@ -197,6 +197,8 @@ struct BackdropControls: View {
     @Binding var backdrop: Backdrop
     var showsToggle = true
 
+    private var dimmed: Bool { showsToggle && !backdrop.enabled }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if showsToggle {
@@ -204,57 +206,89 @@ struct BackdropControls: View {
                     .toggleStyle(.switch)
                     .font(.system(size: 13, weight: .semibold))
             }
-            Group {
-                Text(S.background).font(.system(size: 11, weight: .semibold)).foregroundColor(.secondary)
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 7), count: 6), alignment: .leading, spacing: 7) {
-                    BackdropSwatch(backdrop: variant { $0.kind = .transparent },
-                                   selected: backdrop.kind == .transparent) { backdrop.kind = .transparent }
-                    ForEach(Backdrop.gradients.indices, id: \.self) { i in
-                        BackdropSwatch(backdrop: variant { $0.kind = .gradient; $0.gradient = i },
-                                       selected: backdrop.kind == .gradient && backdrop.gradient == i) {
-                            backdrop.kind = .gradient
-                            backdrop.gradient = i
-                        }
-                    }
-                    ForEach(Backdrop.solids, id: \.self) { hex in
-                        BackdropSwatch(backdrop: variant { $0.kind = .solid; $0.color = hex },
-                                       selected: backdrop.kind == .solid && backdrop.color == hex) {
-                            backdrop.kind = .solid
-                            backdrop.color = hex
-                        }
-                    }
-                    ColorPicker("", selection: Binding(
-                        get: { Color(nsColor: Backdrop.nsColor(backdrop.color)) },
-                        set: { backdrop.kind = .solid; backdrop.color = NSColor($0).hexString }
-                    ), supportsOpacity: false)
-                    .labelsHidden()
-                    .frame(width: 30, height: 30)
-                }
-
-                slider(S.padding, value: $backdrop.padding, range: 0...0.3)
-                slider(S.corners, value: $backdrop.cornerRadius, range: 0...40)
-                slider(S.shadow, value: $backdrop.shadow, range: 0...1)
-
-                Picker(S.aspectRatio, selection: $backdrop.aspect) {
-                    Text(S.aspectAuto).tag(AspectChoice.free.rawValue)
-                    ForEach(AspectChoice.allCases.filter { $0 != .free }) { Text($0.rawValue).tag($0.rawValue) }
-                }
-            }
-            .disabled(showsToggle && !backdrop.enabled)
-            .opacity(showsToggle && !backdrop.enabled ? 0.45 : 1)
+            settings
+                .disabled(dimmed)
+                .opacity(dimmed ? 0.45 : 1)
         }
     }
 
-    private func variant(_ change: (inout Backdrop) -> Void) -> Backdrop {
-        var b = backdrop
-        change(&b)
-        return b
+    private var settings: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(S.background)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.secondary)
+            swatches
+            BackdropSlider(title: S.padding, value: $backdrop.padding, range: 0...0.3)
+            BackdropSlider(title: S.corners, value: $backdrop.cornerRadius, range: 0...40)
+            BackdropSlider(title: S.shadow, value: $backdrop.shadow, range: 0...1)
+            ratioPicker
+        }
     }
 
-    private func slider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+    private var ratioPicker: some View {
+        Picker(S.aspectRatio, selection: $backdrop.aspect) {
+            Text(S.aspectAuto).tag(AspectChoice.free.rawValue)
+            ForEach(AspectChoice.allCases.filter { $0 != .free }) { choice in
+                Text(choice.rawValue).tag(choice.rawValue)
+            }
+        }
+    }
+
+    private var swatches: some View {
+        let columns = Array(repeating: GridItem(.fixed(30), spacing: 7), count: 6)
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: 7) {
+            swatch(kind: .transparent, gradient: backdrop.gradient, color: backdrop.color)
+            ForEach(Backdrop.gradients.indices, id: \.self) { i in
+                swatch(kind: .gradient, gradient: i, color: backdrop.color)
+            }
+            ForEach(Backdrop.solids, id: \.self) { hex in
+                swatch(kind: .solid, gradient: backdrop.gradient, color: hex)
+            }
+            customColor
+        }
+    }
+
+    private var customColor: some View {
+        let binding = Binding<Color>(
+            get: { Color(nsColor: Backdrop.nsColor(backdrop.color)) },
+            set: { newValue in
+                backdrop.kind = .solid
+                backdrop.color = NSColor(newValue).hexString
+            }
+        )
+        return ColorPicker("", selection: binding, supportsOpacity: false)
+            .labelsHidden()
+            .frame(width: 30, height: 30)
+    }
+
+    private func swatch(kind: Backdrop.Kind, gradient: Int, color: String) -> some View {
+        var preview = backdrop
+        preview.kind = kind
+        preview.gradient = gradient
+        preview.color = color
+        let selected: Bool
+        switch kind {
+        case .transparent: selected = backdrop.kind == .transparent
+        case .gradient: selected = backdrop.kind == .gradient && backdrop.gradient == gradient
+        case .solid: selected = backdrop.kind == .solid && backdrop.color == color
+        }
+        return BackdropSwatch(backdrop: preview, selected: selected) {
+            backdrop.kind = kind
+            backdrop.gradient = gradient
+            backdrop.color = color
+        }
+    }
+}
+
+struct BackdropSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+
+    var body: some View {
         HStack {
             Text(title).frame(width: 92, alignment: .leading)
-            Slider(value: value, in: range)
+            Slider(value: $value, in: range)
         }
         .font(.system(size: 12))
     }
