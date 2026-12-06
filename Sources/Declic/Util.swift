@@ -215,6 +215,12 @@ enum Clipboard {
         pb.writeObjects([item])
     }
 
+    static func copy(text: String) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+    }
+
     static func copy(fileURL: URL) {
         let pb = NSPasteboard.general
         pb.clearContents()

@@ -86,6 +86,8 @@ enum PrefKey {
     static let showClicks = "showClicks"
     static let recQuality = "rec.quality"
     static let recCountdown = "rec.countdown"
+    static let aioTimer = "aio.timer"
+    static let aioAspect = "aio.aspect"
     static let recLastMode = "rec.lastMode"
     static let recLastFormat = "rec.lastFormat"
     static let gifFPS = "gif.fps"

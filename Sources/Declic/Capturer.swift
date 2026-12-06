@@ -199,7 +199,7 @@ final class CaptureCoordinator {
 
     /// Area capture: hover = highlighted window (click to capture it),
     /// drag = area. The screen is only frozen when the option is on.
-    func captureArea() {
+    func captureArea(action: DeliveryAction = .settings) {
         // Pressing the shortcut again while selecting cancels the selection.
         if busy {
             areaSelector?.cancelSelection()
@@ -241,7 +241,7 @@ final class CaptureCoordinator {
                             do {
                                 var image = try await Capturer.captureWindow(candidate.window)
                                 image = ImageTools.applyWindowBackground(image, scale: candidate.scale)
-                                self.deliver(image, scale: candidate.scale, origin: candidate.frame)
+                                self.deliver(image, scale: candidate.scale, origin: candidate.frame, action: action)
                             } catch {
                                 Capturer.presentError(error)
                             }
@@ -251,7 +251,7 @@ final class CaptureCoordinator {
                         Prefs.shared.lastCaptureArea = result.screenRect
                         if let cropped = result.croppedImage() {
                             self.busy = false
-                            self.deliver(cropped, scale: result.shot.screen.backingScaleFactor, origin: result.screenRect)
+                            self.deliver(cropped, scale: result.shot.screen.backingScaleFactor, origin: result.screenRect, action: action)
                         } else {
                             // Screen not frozen: capture now, once the overlay is gone.
                             Task {
@@ -264,7 +264,7 @@ final class CaptureCoordinator {
                                     let full = try await Capturer.captureScreen(result.shot.screen)
                                     if let cropped = result.crop(full) {
                                         self.deliver(cropped, scale: result.shot.screen.backingScaleFactor,
-                                                     origin: result.screenRect)
+                                                     origin: result.screenRect, action: action)
                                     }
                                 } catch {
                                     Capturer.presentError(error)
@@ -313,7 +313,7 @@ final class CaptureCoordinator {
     }
 
     /// Window capture: pick the window in Declic's window picker.
-    func captureWindow() {
+    func captureWindow(delay: Int = 0, action: DeliveryAction = .settings) {
         if busy {
             if MissionControlPicker.shared.isPicking { MissionControlPicker.shared.cancel() }
             return
@@ -325,9 +325,13 @@ final class CaptureCoordinator {
             Task {
                 defer { self.busy = false }
                 do {
+                    if delay > 0 {
+                        WindowRaiser.raise(candidate)
+                        await Countdown.run(seconds: delay, over: candidate.frame)
+                    }
                     var image = try await Capturer.captureWindow(candidate.window)
                     image = ImageTools.applyWindowBackground(image, scale: candidate.scale)
-                    self.deliver(image, scale: candidate.scale, origin: candidate.frame)
+                    self.deliver(image, scale: candidate.scale, origin: candidate.frame, action: action)
                 } catch {
                     Capturer.presentError(error)
                 }
@@ -335,8 +339,42 @@ final class CaptureCoordinator {
         }
     }
 
+    /// Captures an area chosen elsewhere (All-in-One bar), after an optional self-timer.
+    /// `area == nil` captures the whole display.
+    func capture(area: AreaResult?, screen: NSScreen, delay: Int, action: DeliveryAction) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            defer {
+                DesktopCover.hide()
+                self.busy = false
+            }
+            do {
+                let rect = area?.screenRect ?? screen.frame
+                if delay > 0 { await Countdown.run(seconds: delay, over: rect) }
+                await DesktopCover.showIfNeeded()
+                // Lets the overlay and the countdown disappear from the screen.
+                try await Task.sleep(nanoseconds: 80_000_000)
+                let full = try await Capturer.captureScreen(screen)
+                if let area {
+                    Prefs.shared.lastCaptureArea = area.screenRect
+                    guard let cropped = area.crop(full) else { return }
+                    self.deliver(cropped, scale: screen.backingScaleFactor, origin: area.screenRect, action: action)
+                } else {
+                    self.deliver(full, scale: screen.backingScaleFactor, origin: screen.frame, action: action)
+                }
+            } catch {
+                Capturer.presentError(error)
+            }
+        }
+    }
+
     /// Endpoint for every image capture: history + the actions chosen in settings.
-    func deliver(_ captured: CGImage, scale captureScale: CGFloat, origin: CGRect?) {
+    func deliver(_ captured: CGImage, scale captureScale: CGFloat, origin: CGRect?, action: DeliveryAction = .settings) {
+        if action == .text {
+            recognizeText(in: captured)
+            return
+        }
         let prefs = Prefs.shared
         var image = captured
         var scale = captureScale
@@ -347,6 +385,21 @@ final class CaptureCoordinator {
 
         Sound.shutter()
         HistoryStore.shared.addImage(image, scale: scale)
+
+        switch action {
+        case .copy:
+            Clipboard.copy(image: image, scale: scale)
+            FeedbackHUD.show(S.copied)
+            return
+        case .save:
+            do {
+                try FileUtil.savePNG(image)
+                FeedbackHUD.show(S.savedShort)
+            } catch { showError(S.saveFailed, error) }
+            return
+        case .settings, .text:
+            break
+        }
 
         if prefs.afterCopy {
             Clipboard.copy(image: image, scale: scale)
@@ -363,4 +416,26 @@ final class CaptureCoordinator {
             QuickAccessManager.shared.show(.image(image, scale: scale, origin: origin))
         }
     }
+
+    /// Text recognition (OCR): the text found is copied to the clipboard.
+    private func recognizeText(in image: CGImage) {
+        Task {
+            do {
+                let text = try await TextRecognizer.recognize(image)
+                if text.isEmpty {
+                    FeedbackHUD.show(S.noTextFound, symbol: "text.magnifyingglass")
+                } else {
+                    Clipboard.copy(text: text)
+                    FeedbackHUD.show(S.textCopied, symbol: "text.viewfinder")
+                }
+            } catch {
+                showError(S.textRecognitionFailed, error)
+            }
+        }
+    }
+}
+
+/// What to do with a capture: the actions chosen in settings, or a one-off action.
+enum DeliveryAction {
+    case settings, copy, save, text
 }

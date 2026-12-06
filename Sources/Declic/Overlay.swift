@@ -285,6 +285,8 @@ final class AreaSelectionView: NSView {
     var onToggleWindowMode: (() -> Void)?
     var onChange: ((CGRect?) -> Void)?
     var onConfirm: (() -> Void)?
+    /// Locked aspect ratio (width / height) for drawing and resizing; nil = free.
+    var aspectRatio: CGFloat?
 
     private(set) var selection: CGRect?
     private var mouse: CGPoint?
@@ -451,6 +453,10 @@ final class AreaSelectionView: NSView {
         case .none:
             break
         case .new(let s):
+            if let ratio = aspectRatio {
+                selection = SelectionGeometry.constrained(anchor: s, to: p, ratio: ratio, in: bounds).integral
+                break
+            }
             if event.modifierFlags.contains(.shift) {
                 let m = max(abs(p.x - s.x), abs(p.y - s.y))
                 p = CGPoint(x: s.x + (p.x < s.x ? -m : m), y: s.y + (p.y < s.y ? -m : m))
@@ -463,6 +469,10 @@ final class AreaSelectionView: NSView {
             origin.y = min(max(origin.y, bounds.minY), bounds.maxY - sel.height)
             selection = CGRect(origin: origin, size: sel.size).integral
         case .resize(let h, let r, _):
+            if let ratio = aspectRatio {
+                selection = SelectionGeometry.resized(r, handle: h, to: p, ratio: ratio, in: bounds).integral
+                break
+            }
             var minX = r.minX, maxX = r.maxX, minY = r.minY, maxY = r.maxY
             switch h {
             case 0: minX = p.x; minY = p.y
@@ -614,7 +624,8 @@ final class AreaSelectionView: NSView {
                                  at: CGPoint(x: m.x + 18, y: m.y - offset), in: bounds, size: 12)
         }
         if let sel, !dragging, mode == .adjustable {
-            OverlayDrawing.label("\(Int(sel.width)) × \(Int(sel.height))",
+            let scale = window?.backingScaleFactor ?? 2
+            OverlayDrawing.label("\(Int(sel.width * scale)) × \(Int(sel.height * scale))",
                                  at: CGPoint(x: sel.midX, y: sel.minY - 24), in: bounds, centered: true)
         }
 
@@ -773,14 +784,14 @@ final class RecordAreaPicker {
     var onConfirm: (() -> Void)?
     private(set) var current: AreaResult?
 
-    init(initial: AreaResult?) {
+    init(initial: AreaResult?, hint: String = S.hintRecordArea) {
         for screen in NSScreen.screens {
             let window = OverlayWindow(screen: screen)
             let view = AreaSelectionView(frame: CGRect(origin: .zero, size: screen.frame.size))
             view.mode = .adjustable
             view.showMagnifier = false
             view.showCrosshair = Prefs.shared.showCrosshair
-            view.hint = S.hintRecordArea
+            view.hint = hint
             view.onChange = { [weak self, weak view] rect in
                 guard let self, let view else { return }
                 self.selectionChanged(on: screen, view: view, rect: rect)
@@ -807,6 +818,33 @@ final class RecordAreaPicker {
         }
         current = rect.map { AreaResult(shot: ScreenShot(screen: screen, image: nil), rect: $0) }
         onChange?(current)
+    }
+
+    /// Locks (or frees) the aspect ratio; the current selection is reshaped to match.
+    func setAspectRatio(_ ratio: CGFloat?) {
+        for entry in views { entry.view.aspectRatio = ratio }
+        guard let ratio, let current,
+              let entry = views.first(where: { $0.screen == current.shot.screen }) else { return }
+        let bounds = entry.view.bounds
+        let r = current.rect
+        let size = SelectionGeometry.fit(CGSize(width: r.width, height: r.width / ratio), in: bounds.size)
+        let rect = SelectionGeometry.centered(size: size, on: CGPoint(x: r.midX, y: r.midY), in: bounds).integral
+        entry.view.setSelection(rect)
+        selectionChanged(on: entry.screen, view: entry.view, rect: rect)
+    }
+
+    /// Sets an exact selection size in pixels, centred on the current selection
+    /// (or on the display under the mouse when there is none).
+    func setPixelSize(_ pixels: CGSize) {
+        let screen = current?.shot.screen ?? NSScreen.underMouse
+        guard let entry = views.first(where: { $0.screen == screen }) ?? views.first else { return }
+        let bounds = entry.view.bounds
+        let scale = max(entry.screen.backingScaleFactor, 1)
+        let size = SelectionGeometry.fit(CGSize(width: pixels.width / scale, height: pixels.height / scale), in: bounds.size)
+        let center = current.map { CGPoint(x: $0.rect.midX, y: $0.rect.midY) } ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        let rect = SelectionGeometry.centered(size: size, on: center, in: bounds).integral
+        entry.view.setSelection(rect)
+        selectionChanged(on: entry.screen, view: entry.view, rect: rect)
     }
 
     /// Clears the selection; returns false if there was none.

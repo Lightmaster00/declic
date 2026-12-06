@@ -63,7 +63,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func perform(_ action: ShortcutAction) {
         switch action {
+        case .allInOne: AllInOneController.shared.toggle()
         case .captureArea: CaptureCoordinator.shared.captureArea()
+        case .captureText: CaptureCoordinator.shared.captureArea(action: .text)
         case .capturePreviousArea: CaptureCoordinator.shared.capturePreviousArea()
         case .captureFullscreen: CaptureCoordinator.shared.captureFullscreen()
         case .captureWindow: CaptureCoordinator.shared.captureWindow()
@@ -98,11 +100,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(NSMenuItem.sectionHeader(title: S.sectionCapture))
+        if !recording { addAction(.allInOne, to: menu) }
         addAction(.captureArea, to: menu)
         addAction(.capturePreviousArea, to: menu)
         addAction(.captureFullscreen, to: menu)
         addAction(.captureWindow, to: menu)
         addAction(.scrollingCapture, to: menu)
+        addAction(.captureText, to: menu)
 
         if !recording {
             menu.addItem(.separator())

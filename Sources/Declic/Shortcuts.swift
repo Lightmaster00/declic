@@ -5,17 +5,19 @@ import SwiftUI
 
 /// Actions available through a global shortcut.
 enum ShortcutAction: String, CaseIterable, Identifiable {
-    case captureArea, capturePreviousArea, captureFullscreen, captureWindow, scrollingCapture, recordVideo, history
+    case allInOne, captureArea, capturePreviousArea, captureFullscreen, captureWindow, scrollingCapture, captureText, recordVideo, history
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .allInOne: return S.allInOne
         case .captureArea: return S.captureArea
         case .capturePreviousArea: return S.capturePreviousArea
         case .captureFullscreen: return S.captureFullscreen
         case .captureWindow: return S.captureWindow
         case .scrollingCapture: return S.scrollingCapture
+        case .captureText: return S.captureText
         case .recordVideo: return S.recordScreen
         case .history: return S.history
         }
@@ -23,11 +25,13 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .allInOne: return "square.grid.2x2"
         case .captureArea: return "rectangle.dashed"
         case .capturePreviousArea: return "arrow.counterclockwise"
         case .captureFullscreen: return "display"
         case .captureWindow: return "macwindow"
         case .scrollingCapture: return "arrow.up.and.down.text.horizontal"
+        case .captureText: return "text.viewfinder"
         case .recordVideo: return "record.circle"
         case .history: return "clock.arrow.circlepath"
         }
@@ -36,6 +40,8 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
     var defaultCombo: KeyCombo? {
         let mods = optionKey | shiftKey
         switch self {
+        case .allInOne: return KeyCombo(keyCode: kVK_ANSI_A, modifiers: mods)
+        case .captureText: return KeyCombo(keyCode: kVK_ANSI_T, modifiers: mods)
         case .captureFullscreen: return KeyCombo(keyCode: kVK_ANSI_3, modifiers: mods)
         case .captureArea: return KeyCombo(keyCode: kVK_ANSI_4, modifiers: mods)
         case .capturePreviousArea: return KeyCombo(keyCode: kVK_ANSI_P, modifiers: mods)

@@ -206,6 +206,31 @@ struct RecordingHUDView: View {
 
 // MARK: - Countdown
 
+/// Countdown shown in the middle of an area (recording, self-timer).
+@MainActor
+enum Countdown {
+    static func run(seconds: Int, over rect: CGRect) async {
+        guard seconds > 0 else { return }
+        let model = CountdownModel()
+        model.value = seconds
+        let host = FirstMouseHostingView(rootView: CountdownView(model: model))
+        let size = host.fittingSize
+        host.frame = CGRect(origin: .zero, size: size)
+        let panel = FloatingPanel(size: size)
+        panel.level = .aboveOverlay
+        panel.ignoresMouseEvents = true
+        panel.contentView = host
+        panel.setFrameOrigin(CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
+        panel.orderFrontRegardless()
+        for value in stride(from: seconds, to: 0, by: -1) {
+            model.value = value
+            Sound.tick()
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        panel.orderOut(nil)
+    }
+}
+
 final class CountdownModel: ObservableObject {
     @Published var value = 3
 }
@@ -539,25 +564,24 @@ final class RecordingController {
     }
 
     private func countdown(over rect: CGRect) async {
-        let seconds = Prefs.shared.recCountdown
-        guard seconds > 0 else { return }
-        let model = CountdownModel()
-        model.value = seconds
-        let host = FirstMouseHostingView(rootView: CountdownView(model: model))
-        let size = host.fittingSize
-        host.frame = CGRect(origin: .zero, size: size)
-        let panel = FloatingPanel(size: size)
-        panel.level = .aboveOverlay
-        panel.ignoresMouseEvents = true
-        panel.contentView = host
-        panel.setFrameOrigin(CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
-        panel.orderFrontRegardless()
-        for value in stride(from: seconds, to: 0, by: -1) {
-            model.value = value
-            Sound.tick()
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        await Countdown.run(seconds: Prefs.shared.recCountdown, over: rect)
+    }
+
+    /// Starts recording straight away (All-in-One bar), without the mode bar.
+    /// `area == nil` records the whole display.
+    func record(area: AreaResult?, screen: NSScreen, format: RecordingFormat) {
+        guard !isRecording, !starting else { return }
+        if hudPanel != nil { closeChooser() }
+        let target: Target = area.map { .area($0) } ?? .screen(screen)
+        if let area { lastArea = area }
+        self.format = format
+        Prefs.shared.recLastFormat = format
+        starting = true
+        Task {
+            await self.countdown(over: target.screenRect)
+            await self.begin(target)
+            self.starting = false
         }
-        panel.orderOut(nil)
     }
 
     // MARK: Start / stop

@@ -1,0 +1,35 @@
+import Foundation
+
+/// Strings for the All-in-One mode and text recognition.
+extension S {
+    static var allInOne: String { tr("All-in-One…", "Tout-en-un…", "Todo en uno…", "All-in-One …", "オールインワン…") }
+    static var captureText: String { tr("Capture Text (OCR)", "Capturer du texte (OCR)", "Capturar texto (OCR)", "Text erkennen (OCR)", "テキストを認識 (OCR)") }
+    static var hintAllInOne: String {
+        tr("Drag to choose an area, or pick an action below · ↩ capture · ⌘C copy · ⌘S save · Esc: cancel",
+           "Glissez pour choisir une zone, ou choisissez une action ci-dessous · ↩ capturer · ⌘C copier · ⌘S enregistrer · Échap : annuler",
+           "Arrastra para elegir un área o elige una acción abajo · ↩ capturar · ⌘C copiar · ⌘S guardar · Esc: cancelar",
+           "Ziehen, um einen Bereich zu wählen, oder unten eine Aktion wählen · ↩ aufnehmen · ⌘C kopieren · ⌘S sichern · Esc: abbrechen",
+           "ドラッグで範囲を選択、または下のアクションを選択 · ↩ キャプチャ · ⌘C コピー · ⌘S 保存 · Esc: キャンセル")
+    }
+    static var aioImage: String { tr("Image", "Image", "Imagen", "Bild", "画像") }
+    static var aioText: String { tr("Text", "Texte", "Texto", "Text", "テキスト") }
+    static var aioScroll: String { tr("Scrolling", "Défilante", "Desplazar", "Scrollen", "スクロール") }
+    static var aioCapture: String { tr("Capture", "Capturer", "Capturar", "Aufnehmen", "キャプチャ") }
+    static var fullScreenShort: String { tr("Full screen", "Plein écran", "Pantalla completa", "Vollbild", "画面全体") }
+    static var size: String { tr("Size", "Taille", "Tamaño", "Größe", "サイズ") }
+    static var customSize: String { tr("Custom Size", "Taille personnalisée", "Tamaño personalizado", "Eigene Größe", "カスタムサイズ") }
+    static var customSizeHelp: String {
+        tr("Width and height in pixels.", "Largeur et hauteur en pixels.", "Ancho y alto en píxeles.",
+           "Breite und Höhe in Pixeln.", "幅と高さ (ピクセル)。")
+    }
+    static var aspectRatio: String { tr("Aspect Ratio", "Proportions", "Proporción", "Seitenverhältnis", "縦横比") }
+    static var aspectFree: String { tr("Free", "Libre", "Libre", "Frei", "自由") }
+    static var selfTimer: String { tr("Self-Timer", "Retardateur", "Temporizador", "Selbstauslöser", "セルフタイマー") }
+    static var off: String { tr("Off", "Non", "No", "Aus", "オフ") }
+    static var textCopied: String { tr("Text copied", "Texte copié", "Texto copiado", "Text kopiert", "テキストをコピーしました") }
+    static var noTextFound: String { tr("No text found", "Aucun texte trouvé", "No se encontró texto", "Kein Text gefunden", "テキストが見つかりません") }
+    static var textRecognitionFailed: String {
+        tr("Text recognition failed", "La reconnaissance du texte a échoué", "Error al reconocer el texto",
+           "Texterkennung fehlgeschlagen", "テキスト認識に失敗しました")
+    }
+}
