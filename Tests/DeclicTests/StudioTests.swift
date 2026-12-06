@@ -14,7 +14,7 @@ final class StudioModelTests: XCTestCase {
         // Kept: [1, 3] and [5, 9] = 6 s, at 2× = 3 s.
         XCTAssertEqual(map.outputDuration, 3, accuracy: 0.0001)
         XCTAssertEqual(map.sourceTime(forOutput: 0), 1, accuracy: 0.0001)
-        XCTAssertEqual(map.sourceTime(forOutput: 1.5), 5.2, accuracy: 0.11)
+        XCTAssertEqual(map.sourceTime(forOutput: 1.5), 6, accuracy: 0.0001)
         XCTAssertEqual(map.outputTime(forSource: 5)!, 1, accuracy: 0.0001)
         XCTAssertNil(map.outputTime(forSource: 4))
         XCTAssertNil(map.outputTime(forSource: 0.5))

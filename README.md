@@ -13,7 +13,8 @@ A native app (Swift, ScreenCaptureKit), **free and open source** (MIT): everythi
 1. Download `Declic.dmg`, open it and drag **Declic** into *Applications*.
 2. On first launch, macOS may say the app comes from an unidentified developer:
    open *System Settings › Privacy & Security* and click **Open Anyway**.
-3. Allow *Screen Recording* (and *Accessibility* for auto-scroll).
+3. Allow *Screen Recording* (and *Accessibility* for auto-scroll). The microphone, camera and
+   speech recognition are only asked for when you first use them.
 
 Later updates install from inside the app, in one click.
 
@@ -24,11 +25,13 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 
 | Default shortcut | Action |
 |-----------|--------|
+| ⌥⇧A | **All-in-One**: one selection, then image, text, window, full screen, scrolling, video or GIF from the same bar — self-timer, exact size, locked aspect ratio, ⌘C copy, ⌘S save |
 | ⌥⇧3 | Full-screen capture |
 | ⌥⇧4 | Area capture — drag = area, Space = pick a window, Shift = square, Return = full screen, Escape = cancel |
 | ⌥⇧P | Capture Previous Area — captures the last area again, without selecting it |
 | ⌥⇧5 | Window capture: every window spreads out, one click captures, you're back where you were instantly |
 | ⌥⇧8 | Scrolling capture: pick the window, scroll (both directions) or use *Auto-scroll*, then *Done* |
+| ⌥⇧T | Capture Text (OCR): select an area, its text is copied (recognized on your Mac) |
 | ⌥⇧6 | Recording: **Area**, **Full Screen** or **App**, as MP4 video or GIF |
 | ⌥⇧H | Capture history |
 
@@ -37,9 +40,17 @@ Every shortcut can be changed in **Settings › Shortcuts**.
   scrolls when it's taller than the screen.
 - **Annotation editor**: arrows, shapes, text, highlighter, pixelate, numbered steps, crop,
   undo / redo, zoom (pinch, ⌘+ / ⌘− / ⌘0 / ⌘1, Space + drag).
+- **Beautify**: gradient or solid background, padding, rounded corners, shadow and aspect ratio,
+  shown live in the editor and applied when copying or saving.
 - **Scrolling capture**: Declic finds the area that scrolls under your pointer (ignoring toolbars and
   other panes) and stitches the content. Auto-scroll requires the *Accessibility* permission.
-- **Recording**: resizable area, countdown, cursor and clicks, GIF export.
+- **Recording**: resizable area, countdown, cursor and clicks, GIF export; microphone, system sound
+  and a movable camera bubble (options button of the recording bar).
+- **Studio mode** (recording options): the cursor is recorded apart, then the video opens in the
+  Studio editor — trim, cuts, speed, automatic zooms on clicks, smoothed and enlarged cursor with
+  click ripples, backgrounds, padding, rounded corners, shadow, aspect ratios (16:9, 1:1, 9:16…),
+  on-device captions (burned in, or exported as `.srt`), export as MP4 or GIF up to 4K at 60 fps.
+  Projects are kept in `~/Library/Application Support/Declic/Studio` (menu › *Open Studio Project…*).
 - **History**: every capture and video, with copy, save, annotate and delete.
 - **Updates**: offered automatically as soon as a new version is published.
 
