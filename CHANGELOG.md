@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0
+
+- New: **All-in-One** (⌥⇧A). One selection, then every capture from the same bar: image, text,
+  window, full screen, scrolling, video or GIF. Self-timer, exact size in pixels, locked aspect
+  ratio, ⌘C to copy and ⌘S to save straight away.
+- New: **Capture Text** (⌥⇧T). The text in the selected area is recognized on your Mac and copied.
+- New: **sound and camera** in recordings. Microphone, system sound, and a round camera bubble you
+  can move, in three sizes (options button of the recording bar).
+- New: **Studio mode**. The cursor is recorded apart, then the video opens in the Studio editor:
+  trim, cuts, speed, automatic zooms on clicks, smoothed and enlarged cursor with click ripples,
+  backgrounds, padding, rounded corners, shadow, aspect ratios, and export as MP4 or GIF up to 4K60.
+- New: **automatic captions** in Studio, transcribed on your Mac. Edit them, burn them into the
+  video, or export them as an `.srt` file.
+- New: **Beautify** in the editor. Background, padding, rounded corners, shadow and aspect ratio
+  around any screenshot, shown live.
+- The size shown while adjusting an area is now in pixels, like the one shown while drawing it.
+
 ## 1.1.1
 
 - Menu bar icon redrawn to match the other Lightmaster apps (Relief, Overdrive): same stroke weight and size, same spacing in the menu bar.
