@@ -368,19 +368,6 @@ final class QuickAccessManager {
         }
     }
 
-    static func cardSize(for imageSize: CGSize, in box: CGSize) -> CGSize {
-        guard imageSize.width > 0, imageSize.height > 0 else { return box }
-        let aspect = imageSize.width / imageSize.height
-        var w = box.width
-        var h = w / aspect
-        if h > box.height {
-            h = box.height
-            w = h * aspect
-        }
-        // Enough room for the buttons, even for a very narrow or very flat image.
-        return CGSize(width: max(w, 176).rounded(), height: max(h, 128).rounded())
-    }
-
     private func scheduleAutoClose(_ entry: Entry) {
         entry.timer?.invalidate()
         entry.timer = nil

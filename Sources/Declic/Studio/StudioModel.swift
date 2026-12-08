@@ -184,7 +184,6 @@ struct StudioSettings: Codable, Equatable {
     var cursorSize: Double = 1.4
     var cursorSmoothing: Double = 0.6
     var clickEffect = true
-    var hideIdleCursor = false
 
     var captions: [CaptionSegment] = []
     var showCaptions = true

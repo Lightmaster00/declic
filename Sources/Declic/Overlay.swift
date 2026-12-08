@@ -639,24 +639,6 @@ final class AreaSelectionView: NSView {
         }
     }
 
-    /// White text with shadow, bottom right of the crosshair, no background (macOS style).
-    private static func drawCoordinates(_ text: String, near m: CGPoint, in bounds: CGRect) {
-        let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.9)
-        shadow.shadowBlurRadius = 2
-        shadow.shadowOffset = .zero
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
-            .foregroundColor: NSColor.white,
-            .shadow: shadow,
-        ]
-        let str = NSAttributedString(string: text, attributes: attrs)
-        let size = str.size()
-        var p = CGPoint(x: m.x + 14, y: m.y - 12 - size.height)
-        if p.x + size.width > bounds.maxX - 4 { p.x = m.x - 14 - size.width }
-        if p.y < bounds.minY + 4 { p.y = m.y + 12 }
-        str.draw(at: p)
-    }
 }
 
 // MARK: - Area capture (immediate)
