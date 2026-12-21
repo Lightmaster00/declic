@@ -150,6 +150,12 @@ extension S {
 
     // MARK: Quick Access thumbnail
     static var pinCard: String { tr("Keep this thumbnail", "Garder cette vignette", "Mantener esta miniatura", "Diese Vorschau behalten", "このサムネイルを残す") }
+    static var pinToScreen: String { tr("Pin to the screen", "Épingler à l'écran", "Fijar en la pantalla", "Auf dem Bildschirm anheften", "画面に固定") }
+    static var pinnedCapture: String { tr("Pinned capture", "Capture épinglée", "Captura fijada", "Angeheftete Aufnahme", "固定したキャプチャ") }
+    static var opacity: String { tr("Opacity", "Opacité", "Opacidad", "Deckkraft", "不透明度") }
+    static var redactSensitive: String { tr("Hide personal data (e-mails, phone numbers, IBANs, cards)", "Masquer les données personnelles (e-mails, téléphones, IBAN, cartes)", "Ocultar datos personales (correos, teléfonos, IBAN, tarjetas)", "Persönliche Daten verbergen (E-Mails, Telefonnummern, IBANs, Karten)", "個人情報を隠す（メール、電話番号、IBAN、カード）") }
+    static var nothingSensitive: String { tr("No personal data found", "Aucune donnée personnelle trouvée", "No se encontraron datos personales", "Keine persönlichen Daten gefunden", "個人情報は見つかりませんでした") }
+    static func redacted(_ n: Int) -> String { tr("\(n) area\(n > 1 ? "s" : "") pixelated", "\(n) zone\(n > 1 ? "s" : "") pixelisée\(n > 1 ? "s" : "")", "\(n) zona\(n > 1 ? "s" : "") pixelada\(n > 1 ? "s" : "")", "\(n) Bereich\(n > 1 ? "e" : "") verpixelt", "\(n) 箇所にモザイク") }
     static var unpinCard: String { tr("Stop keeping this thumbnail", "Ne plus garder cette vignette", "Dejar de mantener la miniatura", "Vorschau nicht mehr behalten", "サムネイルを残さない") }
     static var areaHint: String { tr("Drag to capture · Space: window", "Glisse pour capturer · Espace : fenêtre", "Arrastra para capturar · Espacio: ventana", "Ziehen zum Aufnehmen · Leertaste: Fenster", "ドラッグでキャプチャ · スペース: ウインドウ") }
 

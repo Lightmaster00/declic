@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New: **hide personal data** in one click (eye button of the editor). E-mail addresses, phone
+  numbers, IBANs and card numbers read in the capture are pixelated, on your Mac. One undo puts
+  them back.
+- New: **pin to the screen** (button of the thumbnail). The capture stays above every window,
+  where it was taken: drag it, resize it, change its opacity or copy it from its menu, close it
+  with a double click or Escape.
+
 ## 1.2.0
 
 - New: **All-in-One** (⌥⇧A). One selection, then every capture from the same bar: image, text,
