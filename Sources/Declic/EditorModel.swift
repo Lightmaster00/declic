@@ -304,6 +304,23 @@ final class EditorState: ObservableObject {
         else { handler(panel.runModal()) }
     }
 
+    /// Pixelates every e-mail, phone number, IBAN and card number read in the capture (undoable in one step).
+    func redactSensitive() {
+        let image = self.image
+        Task { @MainActor [weak self] in
+            let boxes = await Redactor.sensitiveBoxes(in: image)
+            guard let self, self.image === image else { return }
+            let covered = self.annotations.filter { $0.kind == .pixelate }.map(\.rect)
+            let fresh = boxes.filter { box in !covered.contains { $0.contains(box) } }
+            guard !fresh.isEmpty else { return self.flash(S.nothingSensitive) }
+            self.registerUndo()
+            self.annotations += fresh.map {
+                Annotation(kind: .pixelate, start: $0.origin, end: CGPoint(x: $0.maxX, y: $0.maxY), color: self.color, width: self.strokeWidth)
+            }
+            self.flash(S.redacted(fresh.count))
+        }
+    }
+
     func flash(_ message: String) {
         toast = message
         Task { @MainActor [weak self] in

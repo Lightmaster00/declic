@@ -609,6 +609,10 @@ struct EditorView: View {
 
             BackdropButton(state: state)
 
+            Button { state.redactSensitive() } label: { Image(systemName: "eye.slash") }
+                .help(S.redactSensitive)
+                .accessibilityLabel(S.redactSensitive)
+
             Spacer(minLength: 8)
 
             Button { state.copyToClipboard() } label: { Label(S.copy, systemImage: "doc.on.doc") }

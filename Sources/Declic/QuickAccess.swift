@@ -38,6 +38,7 @@ struct QuickCardActions {
     var close: () -> Void
     var edit: (() -> Void)?
     var pin: (() -> Void)?
+    var pinToScreen: (() -> Void)?
     var open: (() -> Void)?
 }
 
@@ -78,6 +79,9 @@ struct QuickCardView: View {
                             CircleIconButton(symbol: model.pinned ? "pin.fill" : "pin",
                                              help: model.pinned ? S.unpinCard : S.pinCard,
                                              active: model.pinned, action: pin)
+                        }
+                        if let pinToScreen = actions.pinToScreen {
+                            CircleIconButton(symbol: "pip.enter", help: S.pinToScreen, action: pinToScreen)
                         }
                         if let edit = actions.edit {
                             CircleIconButton(symbol: "pencil", help: S.annotate, action: edit)
@@ -305,6 +309,12 @@ final class QuickAccessManager {
             actions.pin = { [weak entry] in
                 guard let entry else { return }
                 entry.model.pinned.toggle()
+            }
+            actions.pinToScreen = { [weak entry] in
+                guard let entry, let picture = entry.image else { return }
+                var origin: CGRect?
+                if case .image(_, _, let place) = entry.kind { origin = place }
+                PinnedImages.shared.pin(picture.0, scale: picture.1, origin: origin)
             }
         } else {
             actions.open = { [weak self, weak entry] in
