@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Safer updates: a download that failed, or an older signed version, is never installed; the temporary files are always removed.
 - New: **hide personal data** in one click (eye button of the editor). E-mail addresses, phone
   numbers, IBANs and card numbers read in the capture are pixelated, on your Mac. One undo puts
   them back.
