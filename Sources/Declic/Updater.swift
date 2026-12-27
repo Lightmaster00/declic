@@ -173,9 +173,12 @@ enum Updater {
             let work = FileManager.default.temporaryDirectory
                 .appendingPathComponent("Declic-update-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: work) }
 
             // 1. Download.
-            let (downloaded, _) = try await URLSession.shared.download(from: release.assetURL)
+            guard release.assetURL.scheme?.lowercased() == "https" else { throw UpdateError.badArchive }
+            let (downloaded, response) = try await URLSession.shared.download(from: release.assetURL)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError.badArchive }
             let zip = work.appendingPathComponent("update.zip")
             try FileManager.default.moveItem(at: downloaded, to: zip)
 
@@ -188,6 +191,8 @@ enum Updater {
 
             // 3. Same signature as the current app, otherwise refuse.
             guard signatureMatches(newApp) else { throw UpdateError.badSignature }
+            // An older version is signed too: never let an update bring one back.
+            guard let version = version(of: newApp), isNewer(version, than: currentVersion) else { throw UpdateError.badArchive }
 
             // 4. Replace the app in place, then relaunch.
             let current = Bundle.main.bundleURL
@@ -197,7 +202,6 @@ enum Updater {
             } catch {
                 throw UpdateError.cannotReplace(S.updateCannotReplace(current.deletingLastPathComponent().path))
             }
-            try? FileManager.default.removeItem(at: work)
             progress.update(S.restarting)
             relaunch(current)
         } catch {
@@ -230,6 +234,12 @@ enum Updater {
         // kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate
         let flags = SecCSFlags(rawValue: (1 << 0) | (1 << 3) | (1 << 4))
         return SecStaticCodeCheckValidity(newCode, flags, requirement) == errSecSuccess
+    }
+
+    /// The version written in an app's Info.plist (read from the file: Bundle keeps old values in memory).
+    static func version(of app: URL) -> String? {
+        let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
+        return info?["CFBundleShortVersionString"] as? String
     }
 
     /// Relaunches the app once it has quit.
