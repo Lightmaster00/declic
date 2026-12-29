@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// `declic://` links (Raycast, Shortcuts…) and images opened with Declic from the Finder.
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls where url.isFileURL { openImage(at: url) }
+        for url in urls where url.isFileURL { openImageFile(url) }
         guard let link = urls.lazy.compactMap({ DeclicLink($0) }).first else { return }
         // Let the window of the app that opened the link go away.
         Task { @MainActor in
@@ -214,7 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        openImage(at: url)
+        openImageFile(url)
     }
 
     @objc private func annotateClipboard() {
@@ -225,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         EditorWindowController.open(image: image, scale: NSScreen.underMouse.backingScaleFactor)
     }
 
-    private func openImage(at url: URL) {
+    private func openImageFile(_ url: URL) {
         guard let image = FileUtil.loadImage(url) else {
             showError(S.openFailed, CocoaError(.fileReadCorruptFile))
             return

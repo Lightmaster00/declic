@@ -30,6 +30,14 @@ jobs:
           DECLIC_SHOTS: ${{ github.workspace }}/shots
         run: swift test 2>&1 | tee test.log; exit ${PIPESTATUS[0]}
 
+      - name: Pictures in the log (temporary)
+        if: always()
+        run: |
+          for f in shots/*.png; do
+            sips -s format jpeg -s formatOptions 60 "$f" --out "$f.jpg" >/dev/null
+            echo "SHOT $(basename "$f")"; base64 -b 2000 -i "$f.jpg" | sed 's/^/B64:/'
+          done
+
       - name: Warnings
         if: always()
         run: grep -h "warning:" build.log test.log | sort -u | head -100 || true
