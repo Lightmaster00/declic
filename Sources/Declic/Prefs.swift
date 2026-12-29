@@ -55,6 +55,9 @@ enum RecordModeChoice: String {
 enum PrefKey {
     static let saveFolder = "saveFolder.v2"
     static let filePrefix = "filePrefix"
+    static let monthlyFolders = "save.monthlyFolders"
+    static let editorColor = "editor.color"
+    static let editorWidth = "editor.width"
     static let playSound = "playSound"
 
     static let afterQuickAccess = "after.quickAccess"

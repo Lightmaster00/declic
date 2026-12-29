@@ -127,6 +127,14 @@ enum FileUtil {
             : "\(day.string(from: now)) \(at) \(time.string(from: now))"
     }
 
+    /// "2026-12", so that folders sort by date.
+    static func monthFolder(_ date: Date) -> String {
+        let month = DateFormatter()
+        month.locale = Locale(identifier: "en_US_POSIX")
+        month.dateFormat = "yyyy-MM"
+        return month.string(from: date)
+    }
+
     /// Unique temporary folder (one per file, to keep clean names for drag and drop).
     static func newTempFolder() -> URL {
         let url = FileManager.default.temporaryDirectory
@@ -152,7 +160,10 @@ enum FileUtil {
     /// New free URL in the save folder (the Desktop by default).
     @MainActor
     static func newSaveURL(prefix: String, ext: String) throws -> URL {
-        let folder = Prefs.shared.saveFolder
+        var folder = Prefs.shared.saveFolder
+        if UserDefaults.standard.bool(forKey: PrefKey.monthlyFolders) {
+            folder.appendPathComponent(monthFolder(Date()), isDirectory: true)
+        }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = "\(prefix) \(timestamp())"
         var url = folder.appendingPathComponent("\(base).\(ext)")
@@ -204,6 +215,19 @@ enum FileUtil {
 }
 
 enum Clipboard {
+    /// Image in the clipboard: a copied picture, or the copied image file.
+    static func image(from pb: NSPasteboard = .general) -> CGImage? {
+        let files = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        if let file = files?.first { return FileUtil.loadImage(file) }
+        for type in [NSPasteboard.PasteboardType.png, .tiff] {
+            guard let data = pb.data(forType: type),
+                  let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { continue }
+            return image
+        }
+        return nil
+    }
+
     static func copy(image: CGImage, scale: CGFloat) {
         let s = max(scale, 1)
         let ns = NSImage(cgImage: image, size: NSSize(width: CGFloat(image.width) / s, height: CGFloat(image.height) / s))

@@ -179,7 +179,7 @@ final class CaptureCoordinator {
     private var areaSelector: AreaSelector?
     private(set) var busy = false
 
-    func captureFullscreen() {
+    func captureFullscreen(action: DeliveryAction = .settings) {
         guard !busy else { return }
         busy = true
         Task {
@@ -191,7 +191,7 @@ final class CaptureCoordinator {
                 await DesktopCover.showIfNeeded()
                 let screen = NSScreen.underMouse
                 let image = try await Capturer.captureScreen(screen)
-                self.deliver(image, scale: screen.backingScaleFactor, origin: screen.frame)
+                self.deliver(image, scale: screen.backingScaleFactor, origin: screen.frame, action: action)
             } catch {
                 Capturer.presentError(error)
             }
@@ -284,15 +284,15 @@ final class CaptureCoordinator {
 
     /// Captures the same area as the last area capture, without selecting it again.
     /// Falls back to a normal area capture when there is none (or its display is gone).
-    func capturePreviousArea() {
+    func capturePreviousArea(action: DeliveryAction = .settings) {
         if busy {
             areaSelector?.cancelSelection()
             return
         }
-        guard let rect = Prefs.shared.lastCaptureArea else { captureArea(); return }
+        guard let rect = Prefs.shared.lastCaptureArea else { captureArea(action: action); return }
         let screen = NSScreen.best(for: rect)
         let visible = rect.intersection(screen.frame)
-        guard !visible.isNull, visible.width >= 1, visible.height >= 1 else { captureArea(); return }
+        guard !visible.isNull, visible.width >= 1, visible.height >= 1 else { captureArea(action: action); return }
         busy = true
         Task {
             defer {
@@ -305,7 +305,7 @@ final class CaptureCoordinator {
                 let local = visible.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
                 let area = AreaResult(shot: ScreenShot(screen: screen, image: nil, frozen: false), rect: local)
                 if let cropped = area.crop(full) {
-                    self.deliver(cropped, scale: screen.backingScaleFactor, origin: visible)
+                    self.deliver(cropped, scale: screen.backingScaleFactor, origin: visible, action: action)
                 }
             } catch {
                 Capturer.presentError(error)

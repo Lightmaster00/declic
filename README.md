@@ -38,8 +38,8 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 - **Quick Access thumbnail** (bottom left): click = editor; on hover *Copy*, *Save* (with an animated
   confirmation), *Keep* (the thumbnail stays) and *Close*; drag and drop into any app; the stack
   scrolls when it's taller than the screen.
-- **Annotation editor**: arrows, shapes, text, highlighter, pixelate, numbered steps, crop,
-  undo / redo, zoom (pinch, ⌘+ / ⌘− / ⌘0 / ⌘1, Space + drag).
+- **Annotation editor**: arrows, shapes (outlined or filled), pen, text, highlighter, spotlight,
+  pixelate, numbered steps, crop; everything stays movable, resizable and editable; undo / redo, zoom (pinch, ⌘+ / ⌘− / ⌘0 / ⌘1, Space + drag).
 - **Beautify**: gradient or solid background, padding, rounded corners, shadow and aspect ratio,
   shown live in the editor and applied when copying or saving.
 - **Scrolling capture**: Declic finds the area that scrolls under your pointer (ignoring toolbars and
@@ -51,6 +51,9 @@ Every shortcut can be changed in **Settings › Shortcuts**.
   click ripples, backgrounds, padding, rounded corners, shadow, aspect ratios (16:9, 1:1, 9:16…),
   on-device captions (burned in, or exported as `.srt`), export as MP4 or GIF up to 4K at 60 fps.
   Projects are kept in `~/Library/Application Support/Declic/Studio` (menu › *Open Studio Project…*).
+- **Links**: `declic://capture-area`, `capture-previous-area`, `capture-fullscreen`, `capture-window`
+  (these four accept `?then=copy` or `?then=save`), `all-in-one`, `capture-scrolling`, `capture-text`,
+  `record`, `history`, `annotate-clipboard` — to start Declic from Raycast, Shortcuts or a script.
 - **History**: every capture and video, with copy, save, annotate and delete.
 - **Updates**: offered automatically as soon as a new version is published.
 

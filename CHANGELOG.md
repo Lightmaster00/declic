@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0
+
+- Editor: **resize any annotation** with its handles (ends of an arrow, corners of a shape, size of a
+  text or a number), **correct a text** with a double click, duplicate with ⌘D, move with the arrow keys.
+- New tools: **pen** (D) and **spotlight** (S), which dims everything around an area. Rectangles and
+  ellipses can be filled: a filled rectangle hides for good what is under it.
+- Closing the editor or quitting with annotations that were neither saved nor copied now asks first.
+- The editor remembers the last color and line width. Selecting an annotation shows its own.
+- New: **links** such as `declic://capture-area?then=copy` start a capture from Raycast, Shortcuts or a
+  script (Settings › Shortcuts › Copy a Link).
+- New: **annotate the clipboard image** (menu), and *Open With › Declic* on an image in the Finder.
+- New: sort saved captures into one folder per month (Settings › General).
+
 ## 1.3.0
 
 - Safer updates: a download that failed, or an older signed version, is never installed; the temporary files are always removed.
