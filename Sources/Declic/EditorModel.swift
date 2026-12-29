@@ -3,7 +3,7 @@ import CoreImage
 import UniformTypeIdentifiers
 
 enum EditorTool: String, CaseIterable, Identifiable {
-    case select, arrow, line, rectangle, ellipse, text, highlight, pixelate, counter, crop
+    case select, arrow, line, rectangle, ellipse, pen, text, highlight, spotlight, pixelate, counter, crop
 
     var id: String { rawValue }
 
@@ -14,8 +14,10 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .line: return "line.diagonal"
         case .rectangle: return "rectangle"
         case .ellipse: return "circle"
+        case .pen: return "scribble.variable"
         case .text: return "textformat"
         case .highlight: return "highlighter"
+        case .spotlight: return "flashlight.on.fill"
         case .pixelate: return "checkerboard.rectangle"
         case .counter: return "1.circle"
         case .crop: return "crop"
@@ -29,8 +31,10 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .line: return "L"
         case .rectangle: return "R"
         case .ellipse: return "O"
+        case .pen: return "D"
         case .text: return "T"
         case .highlight: return "H"
+        case .spotlight: return "S"
         case .pixelate: return "P"
         case .counter: return "N"
         case .crop: return "C"
@@ -45,8 +49,10 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .line: name = S.toolLine
         case .rectangle: name = S.toolRectangle
         case .ellipse: name = S.toolEllipse
+        case .pen: name = S.toolPen
         case .text: name = S.toolText
         case .highlight: name = S.toolHighlight
+        case .spotlight: name = S.toolSpotlight
         case .pixelate: name = S.toolPixelate
         case .counter: name = S.toolCounter
         case .crop: name = S.toolCrop
@@ -60,23 +66,43 @@ enum EditorTool: String, CaseIterable, Identifiable {
 }
 
 enum AnnotationKind: Equatable {
-    case arrow, line, rectangle, ellipse, highlight, pixelate
+    case arrow, line, rectangle, ellipse, highlight, spotlight, pixelate
+    /// Freehand stroke: points relative to the annotation's rectangle (0…1), so it moves and resizes like a shape.
+    case pen([CGPoint])
     case text(String)
     case counter(Int)
 }
 
 /// Annotation, in image pixels, origin at top left.
 struct Annotation: Identifiable {
-    let id = UUID()
+    var id = UUID()
     var kind: AnnotationKind
     var start: CGPoint
     var end: CGPoint
     var color: NSColor
     var width: CGFloat
+    /// Rectangles and ellipses: filled instead of outlined (a filled rectangle hides for good what is under it).
+    var filled = false
 
     var rect: CGRect {
         CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
                width: abs(end.x - start.x), height: abs(end.y - start.y))
+    }
+
+    /// Freehand stroke through `points` (image pixels).
+    static func pen(through points: [CGPoint], color: NSColor, width: CGFloat) -> Annotation {
+        let xs = points.map(\.x), ys = points.map(\.y)
+        let r = CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0,
+                       width: (xs.max() ?? 0) - (xs.min() ?? 0), height: (ys.max() ?? 0) - (ys.min() ?? 0))
+        let unit = points.map {
+            CGPoint(x: r.width > 0 ? ($0.x - r.minX) / r.width : 0.5, y: r.height > 0 ? ($0.y - r.minY) / r.height : 0.5)
+        }
+        return Annotation(kind: .pen(unit), start: r.origin, end: CGPoint(x: r.maxX, y: r.maxY), color: color, width: width)
+    }
+
+    /// Points of a freehand stroke, back in image pixels.
+    static func penPoints(_ unit: [CGPoint], in r: CGRect) -> [CGPoint] {
+        unit.map { CGPoint(x: r.minX + $0.x * r.width, y: r.minY + $0.y * r.height) }
     }
 }
 
@@ -91,11 +117,25 @@ enum EditorPalette {
 final class EditorState: ObservableObject {
     @Published var tool: EditorTool = .arrow
     @Published var color: NSColor = .systemRed {
-        didSet { updateSelected { $0.color = color } }
+        didSet {
+            updateSelected { $0.color = color }
+            if !syncing { Self.savedColor = color }
+        }
     }
     @Published var widthLevel: Int = 2 {
-        didSet { updateSelected { $0.width = strokeWidth } }
+        didSet {
+            updateSelected { $0.width = strokeWidth }
+            if !syncing { UserDefaults.standard.set(widthLevel, forKey: PrefKey.editorWidth) }
+        }
     }
+    @Published var filled = false {
+        didSet {
+            guard let a = annotations.first(where: { $0.id == selectedID }), a.kind == .rectangle || a.kind == .ellipse else { return }
+            updateSelected { $0.filled = filled }
+        }
+    }
+    /// Text being edited in place (hidden meanwhile).
+    @Published var editingID: UUID?
     @Published private(set) var image: CGImage
     @Published var annotations: [Annotation] = []
     @Published var selectedID: UUID?
@@ -122,6 +162,10 @@ final class EditorState: ObservableObject {
     }
 
     private var nextCounter = 1
+    /// True while the controls take the values of the selected annotation, or the saved ones.
+    private var syncing = false
+    private var revision = 0
+    private var exportedRevision = 0
     private var undoStack: [Snapshot] = []
     private var redoStack: [Snapshot] = []
     private var pixelatedCache: CGImage?
@@ -129,7 +173,30 @@ final class EditorState: ObservableObject {
     init(image: CGImage, scale: CGFloat) {
         self.image = image
         self.pixelScale = max(1, scale)
+        syncing = true
+        color = Self.savedColor
+        let level = UserDefaults.standard.integer(forKey: PrefKey.editorWidth)
+        if (1...4).contains(level) { widthLevel = level }
+        syncing = false
     }
+
+    /// Last color used: one of the palette, or any other color as sRGB hex.
+    private static var savedColor: NSColor {
+        get {
+            guard let stored = UserDefaults.standard.string(forKey: PrefKey.editorColor) else { return .systemRed }
+            if let index = Int(stored), EditorPalette.colors.indices.contains(index) { return EditorPalette.colors[index] }
+            return NSColor(hex: stored) ?? .systemRed
+        }
+        set {
+            let stored = EditorPalette.colors.firstIndex(of: newValue).map(String.init) ?? newValue.hexString
+            UserDefaults.standard.set(stored, forKey: PrefKey.editorColor)
+        }
+    }
+
+    /// Annotations or a crop that were neither saved nor copied since the last change.
+    var hasUnsavedChanges: Bool { canUndo && revision != exportedRevision }
+
+    private func markExported() { exportedRevision = revision }
 
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
@@ -137,9 +204,10 @@ final class EditorState: ObservableObject {
     var imageBounds: CGRect { CGRect(origin: .zero, size: imageSize) }
 
     var strokeWidth: CGFloat {
-        let levels: [CGFloat] = [2, 3, 5, 8]
-        return levels[min(max(widthLevel, 1), 4) - 1] * pixelScale
+        Self.strokeLevels[min(max(widthLevel, 1), 4) - 1] * pixelScale
     }
+
+    private static let strokeLevels: [CGFloat] = [2, 3, 5, 8]
 
     // MARK: History
 
@@ -151,6 +219,7 @@ final class EditorState: ObservableObject {
         undoStack.append(snapshot)
         if undoStack.count > 200 { undoStack.removeFirst() }
         redoStack.removeAll()
+        revision += 1
     }
 
     private func restore(_ s: Snapshot) {
@@ -165,18 +234,21 @@ final class EditorState: ObservableObject {
         guard let s = undoStack.popLast() else { return }
         redoStack.append(snapshot)
         restore(s)
+        revision += 1
     }
 
     func redo() {
         guard let s = redoStack.popLast() else { return }
         undoStack.append(snapshot)
         restore(s)
+        revision += 1
     }
 
     // MARK: Annotations
 
     func makeAnnotation(_ kind: AnnotationKind, at p: CGPoint) -> Annotation {
-        Annotation(kind: kind, start: p, end: p, color: color, width: strokeWidth)
+        Annotation(kind: kind, start: p, end: p, color: color, width: strokeWidth,
+                   filled: filled && (kind == .rectangle || kind == .ellipse))
     }
 
     func takeCounterValue() -> Int {
@@ -204,8 +276,55 @@ final class EditorState: ObservableObject {
         selectedID = nil
     }
 
+    /// Selects an annotation: the color, width and fill controls show its values.
+    func select(_ id: UUID?) {
+        selectedID = nil
+        if let a = annotations.first(where: { $0.id == id }) {
+            syncing = true
+            color = a.color
+            let levels = (1...4).map { Self.strokeLevels[$0 - 1] * pixelScale }
+            if let level = levels.firstIndex(of: a.width) { widthLevel = level + 1 }
+            if a.kind == .rectangle || a.kind == .ellipse { filled = a.filled }
+            syncing = false
+        }
+        selectedID = id
+    }
+
+    /// Copy of the selected annotation, slightly offset, which becomes the selected one.
+    func duplicateSelected() {
+        guard var copy = annotations.first(where: { $0.id == selectedID }) else { return }
+        copy.id = UUID()
+        add(copy)
+        moveAnnotation(copy.id, dx: 12 * pixelScale, dy: 12 * pixelScale)
+        select(copy.id)
+    }
+
+    func nudgeSelected(dx: CGFloat, dy: CGFloat, undoable: Bool) {
+        guard let id = selectedID else { return }
+        if undoable { registerUndo() }
+        moveAnnotation(id, dx: dx, dy: dy)
+    }
+
+    /// Drags one of the handles of `original` to `p`.
+    func resize(_ original: Annotation, handle: Int, to p: CGPoint) {
+        guard let i = annotations.firstIndex(where: { $0.id == original.id }) else { return }
+        annotations[i] = AnnotationRenderer.resized(original, handle: handle, to: p, scale: pixelScale)
+    }
+
+    /// New text of an existing annotation (empty: the annotation goes away).
+    func setText(_ text: String, of id: UUID) {
+        guard let i = annotations.firstIndex(where: { $0.id == id }), annotations[i].kind != .text(text) else { return }
+        registerUndo()
+        if text.isEmpty {
+            annotations.remove(at: i)
+            if selectedID == id { selectedID = nil }
+        } else {
+            annotations[i].kind = .text(text)
+        }
+    }
+
     private func updateSelected(_ change: (inout Annotation) -> Void) {
-        guard let id = selectedID, let i = annotations.firstIndex(where: { $0.id == id }) else { return }
+        guard !syncing, let id = selectedID, let i = annotations.firstIndex(where: { $0.id == id }) else { return }
         registerUndo()
         change(&annotations[i])
     }
@@ -272,16 +391,22 @@ final class EditorState: ObservableObject {
     func copyToClipboard() {
         guard let img = renderFinal() else { return }
         Clipboard.copy(image: img, scale: pixelScale)
+        markExported()
         flash(S.copied)
     }
 
-    func saveToFolder() {
-        guard let img = renderFinal() else { return }
+    /// False when the image could not be written.
+    @discardableResult
+    func saveToFolder() -> Bool {
+        guard let img = renderFinal() else { return false }
         do {
             let url = try FileUtil.savePNG(img)
+            markExported()
             flash(S.saved(url.lastPathComponent))
+            return true
         } catch {
             flash(S.error(error.localizedDescription))
+            return false
         }
     }
 
@@ -289,12 +414,13 @@ final class EditorState: ObservableObject {
         guard let img = renderFinal() else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
-        panel.nameFieldStringValue = "\(S.screenshotPrefix) \(FileUtil.timestamp()).png"
+        panel.nameFieldStringValue = "\(Prefs.shared.screenshotPrefix) \(FileUtil.timestamp()).png"
         panel.directoryURL = Prefs.shared.saveFolder
         let handler: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard response == .OK, let url = panel.url, let data = FileUtil.pngData(img) else { return }
             do {
                 try data.write(to: url)
+                self?.markExported()
                 self?.flash(S.saved(url.lastPathComponent))
             } catch {
                 self?.flash(S.error(error.localizedDescription))
@@ -335,9 +461,12 @@ final class EditorState: ObservableObject {
 enum AnnotationRenderer {
     static func draw(state: EditorState, in ctx: CGContext, includeDraft: Bool, showSelection: Bool) {
         drawImage(state.image, in: state.imageBounds, ctx: ctx)
-        var list = state.annotations
+        var list = state.annotations.filter { $0.id != state.editingID }
         if includeDraft, let draft = state.draft { list.append(draft) }
-        for a in list { draw(a, state: state, ctx: ctx) }
+        // The spotlight dims the picture itself: arrows and text stay bright.
+        let spots = list.filter { $0.kind == .spotlight }.map(\.rect)
+        drawDimming(around: spots, state: state, ctx: ctx)
+        for a in list { draw(a, state: state, spots: spots, ctx: ctx) }
 
         if showSelection, let id = state.selectedID, let a = list.first(where: { $0.id == id }) {
             let s = state.pixelScale
@@ -351,14 +480,74 @@ enum AnnotationRenderer {
             ctx.setLineDash(phase: 0, lengths: [])
             ctx.setFillColor(NSColor.white.cgColor)
             ctx.setStrokeColor(NSColor.controlAccentColor.cgColor)
-            for p in [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
-                      CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)] {
+            for p in handles(of: a, scale: s) {
                 let dot = CGRect(x: p.x - 3.5 * s, y: p.y - 3.5 * s, width: 7 * s, height: 7 * s)
                 ctx.fillEllipse(in: dot)
                 ctx.strokeEllipse(in: dot)
             }
             ctx.restoreGState()
         }
+    }
+
+    // MARK: Handles
+
+    /// Points to drag to resize an annotation: ends of a line, corners of a shape, one corner for text and numbers.
+    static func handles(of a: Annotation, scale: CGFloat) -> [CGPoint] {
+        let r = a.rect
+        switch a.kind {
+        case .line, .arrow:
+            return [a.start, a.end]
+        case .text:
+            let b = bounds(of: a, scale: scale)
+            return [CGPoint(x: b.maxX, y: b.maxY)]
+        case .counter:
+            let d = counterRadius(a) / 2.squareRoot()
+            return [CGPoint(x: a.start.x + d, y: a.start.y + d)]
+        case .rectangle, .ellipse, .highlight, .spotlight, .pixelate, .pen:
+            return [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
+                    CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)]
+        }
+    }
+
+    static func resized(_ a: Annotation, handle: Int, to p: CGPoint, scale: CGFloat) -> Annotation {
+        var a = a
+        switch a.kind {
+        case .line, .arrow:
+            if handle == 0 { a.start = p } else { a.end = p }
+        case .text:
+            let old = bounds(of: a, scale: scale).width
+            guard old > 0 else { return a }
+            let font = fontSize(width: a.width, scale: scale) * max(0.05, (p.x - a.start.x) / old)
+            a.width = min(max(font, 14 * scale), 400 * scale) / 5
+        case .counter:
+            a.width = min(max(hypot(p.x - a.start.x, p.y - a.start.y), 12), 200 * scale) / 4
+        default:
+            // The opposite corner stays in place.
+            let corners = handles(of: a, scale: scale)
+            guard corners.indices.contains(handle) else { return a }
+            a.start = corners[3 - handle]
+            a.end = p
+        }
+        return a
+    }
+
+    /// Darkens the picture everywhere except in `spots` (only where the picture isn't transparent).
+    private static func drawDimming(around spots: [CGRect], state: EditorState, ctx: CGContext) {
+        guard !spots.isEmpty else { return }
+        ctx.saveGState()
+        ctx.setBlendMode(.sourceAtop)
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        ctx.setBlendMode(.normal)
+        ctx.setFillColor(NSColor.black.withAlphaComponent(0.6).cgColor)
+        ctx.fill(state.imageBounds)
+        ctx.setBlendMode(.clear)
+        for spot in spots {
+            let radius = min(8 * state.pixelScale, spot.width / 2, spot.height / 2)
+            ctx.addPath(CGPath(roundedRect: spot, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            ctx.fillPath()
+        }
+        ctx.endTransparencyLayer()
+        ctx.restoreGState()
     }
 
     /// Draws a CGImage upright in a flipped context.
@@ -399,7 +588,7 @@ enum AnnotationRenderer {
         }
     }
 
-    static func draw(_ a: Annotation, state: EditorState, ctx: CGContext) {
+    static func draw(_ a: Annotation, state: EditorState, spots: [CGRect] = [], ctx: CGContext) {
         ctx.saveGState()
         defer { ctx.restoreGState() }
         ctx.setStrokeColor(a.color.cgColor)
@@ -420,10 +609,17 @@ enum AnnotationRenderer {
         case .rectangle:
             let radius = min(a.width, a.rect.width / 2, a.rect.height / 2)
             ctx.addPath(CGPath(roundedRect: a.rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
-            ctx.strokePath()
+            ctx.drawPath(using: a.filled ? .fillStroke : .stroke)
 
         case .ellipse:
-            ctx.strokeEllipse(in: a.rect)
+            ctx.addEllipse(in: a.rect)
+            ctx.drawPath(using: a.filled ? .fillStroke : .stroke)
+
+        case .pen(let unit):
+            drawPen(Annotation.penPoints(unit, in: a.rect), width: a.width, ctx: ctx)
+
+        case .spotlight:
+            break // drawn once for all of them, under the annotations
 
         case .highlight:
             ctx.setBlendMode(.multiply)
@@ -434,6 +630,7 @@ enum AnnotationRenderer {
             if let pixelated = state.pixelatedImage() {
                 ctx.clip(to: a.rect)
                 drawImage(pixelated, in: state.imageBounds, ctx: ctx)
+                drawDimming(around: spots, state: state, ctx: ctx)
             }
 
         case .text(let s):
@@ -454,6 +651,21 @@ enum AnnotationRenderer {
             let size = str.size()
             str.draw(at: CGPoint(x: a.start.x - size.width / 2, y: a.start.y - size.height / 2))
         }
+    }
+
+    /// Smooth line: curves through the middle of each segment.
+    private static func drawPen(_ points: [CGPoint], width: CGFloat, ctx: CGContext) {
+        guard let first = points.first, let last = points.last else { return }
+        if points.count == 1 {
+            ctx.fillEllipse(in: CGRect(x: first.x - width / 2, y: first.y - width / 2, width: width, height: width))
+            return
+        }
+        ctx.move(to: first)
+        for (a, b) in zip(points.dropFirst(), points.dropFirst(2)) {
+            ctx.addQuadCurve(to: CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), control: a)
+        }
+        ctx.addLine(to: last)
+        ctx.strokePath()
     }
 
     private static func drawArrow(_ a: Annotation, ctx: CGContext) {

@@ -49,6 +49,7 @@ final class SettingsWindowController: NSWindowController {
 struct GeneralSettings: View {
     @AppStorage(PrefKey.playSound) private var playSound = true
     @AppStorage(PrefKey.filePrefix) private var filePrefix = ""
+    @AppStorage(PrefKey.monthlyFolders) private var monthlyFolders = false
     @AppStorage(PrefKey.afterQuickAccess) private var afterQuickAccess = true
     @AppStorage(PrefKey.afterCopy) private var afterCopy = false
     @AppStorage(PrefKey.afterSave) private var afterSave = false
@@ -95,6 +96,7 @@ struct GeneralSettings: View {
                     }
                 }
                 TextField(S.filePrefixLabel, text: $filePrefix, prompt: Text(S.screenshotPrefix))
+                Toggle(S.monthlyFolders, isOn: $monthlyFolders)
             }
 
             Section(S.afterScreenshot) {
@@ -333,6 +335,26 @@ struct ShortcutSettings: View {
                     Spacer()
                     Button(S.restoreDefaults) { ShortcutStore.resetAll() }
                 }
+            }
+
+            Section {
+                LabeledContent(S.linksSection) {
+                    Menu(S.copyLink) {
+                        ForEach(ShortcutAction.allCases) { action in
+                            Button(action.title) { Clipboard.copy(text: DeclicLink.action(action, then: .settings).string) }
+                        }
+                        Button(S.annotateClipboard) { Clipboard.copy(text: DeclicLink.annotateClipboard.string) }
+                        Divider()
+                        ForEach(ShortcutAction.allCases.filter(DeclicLink.acceptsThen)) { action in
+                            Button(S.thenCopy(action.title)) { Clipboard.copy(text: DeclicLink.action(action, then: .copy).string) }
+                        }
+                    }
+                    .fixedSize()
+                }
+            } footer: {
+                Text(S.linksHelp)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
             }
         }
         .formStyle(.grouped)

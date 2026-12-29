@@ -11,6 +11,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         case none
         case drawing
         case moving(id: UUID, last: CGPoint)
+        case resizing(original: Annotation, handle: Int, offset: CGPoint)
         case cropping(start: CGPoint)
     }
 
@@ -20,6 +21,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
     private var movedOnce = false
     private var textField: NSTextField?
     private var textOrigin: CGPoint = .zero
+    private var penPoints: [CGPoint] = []
     private var cancellable: AnyCancellable?
 
     init(state: EditorState) {
@@ -274,15 +276,23 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
 
         switch state.tool {
         case .select:
-            if let hit = hitAnnotation(at: p) {
-                state.selectedID = hit.id
+            if let (selected, handle, at) = hitHandle(at: p) {
+                dragMode = .resizing(original: selected, handle: handle, offset: CGPoint(x: at.x - p.x, y: at.y - p.y))
+            } else if let hit = hitAnnotation(at: p) {
+                if event.clickCount == 2, case .text = hit.kind {
+                    state.select(nil)
+                    beginText(editing: hit)
+                    dragMode = .none
+                    return
+                }
+                state.select(hit.id)
                 dragMode = .moving(id: hit.id, last: p)
             } else {
                 state.selectedID = nil
                 dragMode = .none
             }
         case .text:
-            beginText(at: p)
+            if let hit = hitAnnotation(at: p), case .text = hit.kind { beginText(editing: hit) } else { beginText(at: p) }
             dragMode = .none
         case .counter:
             state.add(state.makeAnnotation(.counter(state.takeCounterValue()), at: p))
@@ -290,7 +300,11 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         case .crop:
             state.cropRect = CGRect(origin: p, size: .zero)
             dragMode = .cropping(start: p)
-        case .arrow, .line, .rectangle, .ellipse, .highlight, .pixelate:
+        case .pen:
+            penPoints = [p]
+            state.draft = .pen(through: penPoints, color: state.color, width: state.strokeWidth)
+            dragMode = .drawing
+        case .arrow, .line, .rectangle, .ellipse, .highlight, .spotlight, .pixelate:
             state.draft = state.makeAnnotation(kind(for: state.tool), at: p)
             dragMode = .drawing
         }
@@ -309,6 +323,11 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         switch dragMode {
         case .drawing:
             guard var d = state.draft else { return }
+            if state.tool == .pen {
+                if let last = penPoints.last, hypot(p.x - last.x, p.y - last.y) >= state.pixelScale { penPoints.append(p) }
+                state.draft = .pen(through: penPoints, color: d.color, width: d.width)
+                return
+            }
             d.end = event.modifierFlags.contains(.shift) ? constrained(from: d.start, to: p) : p
             state.draft = d
         case .moving(let id, let last):
@@ -318,6 +337,12 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
             }
             state.moveAnnotation(id, dx: p.x - last.x, dy: p.y - last.y)
             dragMode = .moving(id: id, last: p)
+        case .resizing(let original, let handle, let offset):
+            if !movedOnce {
+                state.registerUndo()
+                movedOnce = true
+            }
+            state.resize(original, handle: handle, to: CGPoint(x: p.x + offset.x, y: p.y + offset.y))
         case .cropping(let start):
             let r = CGRect(x: min(start.x, p.x), y: min(start.y, p.y),
                            width: abs(p.x - start.x), height: abs(p.y - start.y))
@@ -345,7 +370,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         case .drawing:
             if let d = state.draft {
                 state.draft = nil
-                if hypot(d.end.x - d.start.x, d.end.y - d.start.y) > 3 { state.add(d) }
+                if state.tool == .pen || hypot(d.end.x - d.start.x, d.end.y - d.start.y) > 3 { state.add(d) }
             }
         case .cropping:
             if let r = state.cropRect, r.width > 4, r.height > 4 { state.applyCrop(r) }
@@ -364,6 +389,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         case .rectangle: return .rectangle
         case .ellipse: return .ellipse
         case .highlight: return .highlight
+        case .spotlight: return .spotlight
         default: return .pixelate
         }
     }
@@ -381,6 +407,16 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
             let m = max(abs(dx), abs(dy))
             return CGPoint(x: s.x + (dx < 0 ? -m : m), y: s.y + (dy < 0 ? -m : m))
         }
+    }
+
+    /// Handle of the selected annotation under the pointer.
+    private func hitHandle(at p: CGPoint) -> (Annotation, Int, CGPoint)? {
+        guard let a = state.annotations.first(where: { $0.id == state.selectedID }) else { return nil }
+        let reach = 9 / max(viewScale, 0.001) // same size on screen whatever the zoom
+        let points = AnnotationRenderer.handles(of: a, scale: state.pixelScale)
+        let nearest = points.enumerated().min { hypot($0.1.x - p.x, $0.1.y - p.y) < hypot($1.1.x - p.x, $1.1.y - p.y) }
+        guard let (index, point) = nearest, hypot(point.x - p.x, point.y - p.y) <= reach else { return nil }
+        return (a, index, point)
     }
 
     private func hitAnnotation(at p: CGPoint) -> Annotation? {
@@ -407,12 +443,19 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
 
     // MARK: Text
 
-    private func beginText(at p: CGPoint) {
-        let fontSize = AnnotationRenderer.fontSize(width: state.strokeWidth, scale: state.pixelScale) * viewScale
+    private func beginText(editing annotation: Annotation) {
+        guard case .text(let text) = annotation.kind else { return }
+        state.editingID = annotation.id
+        beginText(at: annotation.start, text: text, width: annotation.width, color: annotation.color)
+    }
+
+    private func beginText(at p: CGPoint, text: String = "", width: CGFloat? = nil, color: NSColor? = nil) {
+        let fontSize = AnnotationRenderer.fontSize(width: width ?? state.strokeWidth, scale: state.pixelScale) * viewScale
         let vp = toView(p)
         let field = NSTextField(frame: CGRect(x: vp.x, y: vp.y, width: 80, height: fontSize * 1.4))
         field.font = NSFont.systemFont(ofSize: fontSize, weight: .bold)
-        field.textColor = state.color
+        field.textColor = color ?? state.color
+        field.stringValue = text
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -422,9 +465,12 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         window?.makeFirstResponder(field)
         textField = field
         textOrigin = p
+        if !text.isEmpty { fitTextField() }
     }
 
-    func controlTextDidChange(_ obj: Notification) {
+    func controlTextDidChange(_ obj: Notification) { fitTextField() }
+
+    private func fitTextField() {
         guard let field = textField else { return }
         let height = field.frame.height
         field.sizeToFit()
@@ -435,12 +481,15 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         commitText()
     }
 
-    private func commitText() {
+    func commitText() {
         guard let field = textField else { return }
         textField = nil
         let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         field.removeFromSuperview()
-        if !text.isEmpty {
+        if let id = state.editingID {
+            state.editingID = nil
+            state.setText(text, of: id)
+        } else if !text.isEmpty {
             state.add(state.makeAnnotation(.text(text), at: textOrigin))
         }
         window?.makeFirstResponder(self)
@@ -467,6 +516,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
             case "-": zoomOut(); return
             case "0": zoomToFit(); return
             case "1": zoomActualSize(); return
+            case "d": state.duplicateSelected(); return
             default: break
             }
         }
@@ -480,6 +530,11 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         switch event.keyCode {
         case 51, 117: // backspace / delete
             state.deleteSelected()
+        case 123...126 where state.selectedID != nil: // arrows: 1 point, 10 with Shift
+            let step = (event.modifierFlags.contains(.shift) ? 10 : 1) * state.pixelScale
+            let dx: CGFloat = event.keyCode == 123 ? -step : event.keyCode == 124 ? step : 0
+            let dy: CGFloat = event.keyCode == 126 ? -step : event.keyCode == 125 ? step : 0
+            state.nudgeSelected(dx: dx, dy: dy, undoable: !event.isARepeat)
         case 53: // escape
             state.selectedID = nil
             state.cropRect = nil
@@ -549,7 +604,7 @@ struct EditorView: View {
                 .animation(.spring(response: 0.3, dampingFraction: 0.85), value: state.toast)
         }
         .ignoresSafeArea()
-        .frame(minWidth: 1080, minHeight: 460)
+        .frame(minWidth: 1170, minHeight: 460)
         .environment(\.colorScheme, .dark)
     }
 
@@ -590,6 +645,10 @@ struct EditorView: View {
                     }
                 }
                 .pickerStyle(.inline)
+                Divider()
+                Toggle(S.fillShapes, isOn: $state.filled)
+                Button("\(S.duplicate) (⌘D)") { state.duplicateSelected() }
+                    .disabled(state.selectedID == nil)
             } label: {
                 Image(systemName: "lineweight")
             }
@@ -708,6 +767,7 @@ struct ZoomControl: View {
 @MainActor
 final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private static var instances: [EditorWindowController] = []
+    private static var quitConfirmed = false
     let state: EditorState
     private let canvas: EditorCanvasView
 
@@ -732,7 +792,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let visible = NSScreen.underMouse.visibleFrame
         let s = max(scale, 1)
         let points = CGSize(width: CGFloat(image.width) / s, height: CGFloat(image.height) / s)
-        let width = min(max(points.width + 72, 1120), visible.width * 0.92)
+        let width = min(max(points.width + 72, 1200), visible.width * 0.92)
         let height = min(max(points.height + 72 + 52, 520), visible.height * 0.9)
 
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: height),
@@ -752,6 +812,37 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    // MARK: Unsaved annotations
+
+    /// Asks what to do with annotations that were neither saved nor copied. False: keep the window open.
+    private func confirmClose() -> Bool {
+        canvas.commitText()
+        guard state.hasUnsavedChanges else { return true }
+        window?.makeKeyAndOrderFront(nil)
+        let alert = NSAlert()
+        alert.messageText = S.unsavedTitle
+        alert.informativeText = S.unsavedDetail
+        alert.addButton(withTitle: S.save)
+        alert.addButton(withTitle: S.cancel)
+        alert.addButton(withTitle: S.dontSave).hasDestructiveAction = true
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return state.saveToFolder()
+        case .alertThirdButtonReturn: return true
+        default: return false
+        }
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool { confirmClose() }
+
+    /// Same question for every open editor before Declic quits.
+    static func confirmQuit() -> Bool {
+        if quitConfirmed { return true }
+        instances.forEach { $0.canvas.commitText() }
+        if instances.contains(where: { $0.state.hasUnsavedChanges }) { NSApp.activate(ignoringOtherApps: true) }
+        quitConfirmed = instances.allSatisfy { $0.confirmClose() }
+        return quitConfirmed
+    }
 
     func windowWillClose(_ notification: Notification) {
         EditorWindowController.instances.removeAll { $0 === self }

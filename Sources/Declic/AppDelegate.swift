@@ -61,6 +61,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    // MARK: Links and files opened with Declic
+
+    /// `declic://` links (Raycast, Shortcuts…) and images opened with Declic from the Finder.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.isFileURL { openImage(at: url) }
+        guard let link = urls.lazy.compactMap({ DeclicLink($0) }).first else { return }
+        // Let the window of the app that opened the link go away.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            self.follow(link)
+        }
+    }
+
+    private func follow(_ link: DeclicLink) {
+        switch link {
+        case .annotateClipboard: annotateClipboard()
+        case .action(let action, .settings): perform(action)
+        case .action(.captureArea, let then): CaptureCoordinator.shared.captureArea(action: then)
+        case .action(.capturePreviousArea, let then): CaptureCoordinator.shared.capturePreviousArea(action: then)
+        case .action(.captureFullscreen, let then): CaptureCoordinator.shared.captureFullscreen(action: then)
+        case .action(.captureWindow, let then): CaptureCoordinator.shared.captureWindow(action: then)
+        case .action: break
+        }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        EditorWindowController.confirmQuit() ? .terminateNow : .terminateCancel
+    }
+
     private func perform(_ action: ShortcutAction) {
         switch action {
         case .allInOne: AllInOneController.shared.toggle()
@@ -117,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         addAction(.history, to: menu)
         add(to: menu, S.openImage, "pencil.and.outline", #selector(openImage), shortcut: nil)
+        add(to: menu, S.annotateClipboard, "doc.on.clipboard", #selector(annotateClipboard), shortcut: nil)
         add(to: menu, S.openStudioProject, "film.stack", #selector(openStudioProject), shortcut: nil)
         add(to: menu, S.openFolder, "folder", #selector(openFolder), shortcut: nil)
 
@@ -184,6 +214,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        openImage(at: url)
+    }
+
+    @objc private func annotateClipboard() {
+        guard let image = Clipboard.image() else {
+            FeedbackHUD.show(S.noClipboardImage, symbol: "photo")
+            return
+        }
+        EditorWindowController.open(image: image, scale: NSScreen.underMouse.backingScaleFactor)
+    }
+
+    private func openImage(at url: URL) {
         guard let image = FileUtil.loadImage(url) else {
             showError(S.openFailed, CocoaError(.fileReadCorruptFile))
             return

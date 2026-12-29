@@ -244,6 +244,8 @@ enum Updater {
 
     /// Relaunches the app once it has quit.
     private static func relaunch(_ app: URL) {
+        // Unsaved annotations: when the person keeps them open, the new version starts next time.
+        guard EditorWindowController.confirmQuit() else { return }
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
         task.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", app.path]
