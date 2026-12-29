@@ -604,11 +604,24 @@ struct EditorView: View {
                 .animation(.spring(response: 0.3, dampingFraction: 0.85), value: state.toast)
         }
         .ignoresSafeArea()
-        .frame(minWidth: 1170, minHeight: 460)
+        .frame(minWidth: 1120, minHeight: 460)
         .environment(\.colorScheme, .dark)
     }
 
+    /// Buttons with their names when there is room, icons only in a narrow window.
     private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            controls.labelStyle(.titleAndIcon)
+            controls.labelStyle(.iconOnly)
+        }
+        .padding(.leading, 84) // room for the window buttons
+        .padding(.trailing, 14)
+        .frame(height: 60)
+        .background(WindowDragArea())
+        .background(VisualEffectBackground(material: .titlebar))
+    }
+
+    private var controls: some View {
         HStack(spacing: 12) {
             // Tools: native segmented control.
             Picker("", selection: $state.tool) {
@@ -684,11 +697,6 @@ struct EditorView: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
-        .padding(.leading, 84) // room for the window buttons
-        .padding(.trailing, 14)
-        .frame(height: 60)
-        .background(WindowDragArea())
-        .background(VisualEffectBackground(material: .titlebar))
     }
 
     private func colorButton(_ color: NSColor) -> some View {
@@ -792,7 +800,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let visible = NSScreen.underMouse.visibleFrame
         let s = max(scale, 1)
         let points = CGSize(width: CGFloat(image.width) / s, height: CGFloat(image.height) / s)
-        let width = min(max(points.width + 72, 1200), visible.width * 0.92)
+        let width = min(max(points.width + 72, 1300), visible.width * 0.92)
         let height = min(max(points.height + 72 + 52, 520), visible.height * 0.9)
 
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: height),

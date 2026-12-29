@@ -162,14 +162,14 @@ final class EditorTests: XCTestCase {
         state.add(shape(.pixelate, CGRect(x: 600, y: 380, width: 120, height: 60)))
         state.add(shape(.rectangle, CGRect(x: 60, y: 60, width: 160, height: 40), filled: true))
         state.add(shape(.ellipse, CGRect(x: 620, y: 60, width: 100, height: 60), color: .systemGreen, filled: true))
-        state.add(shape(.arrow, CGRect(x: 230, y: 290, width: 120, height: -60), color: .systemOrange))
+        state.add(shape(.arrow, CGRect(x: 230, y: 290, width: 120, height: 60), color: .systemOrange))
         state.add(shape(.text("Ici"), CGRect(x: 380, y: 160, width: 0, height: 0), color: .systemBlue))
         try XCTUnwrap(FileUtil.pngData(try XCTUnwrap(state.renderFinal()))).write(to: folder.appendingPathComponent("export.png"))
 
         state.tool = .select
         state.select(state.annotations.last { $0.kind == .rectangle }?.id)
         let canvas = EditorCanvasView(state: state)
-        for width in [1170, 1400] {
+        for width in [1120, 1300] {
             let host = NSHostingView(rootView: EditorView(state: state, canvas: canvas))
             let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 700),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
