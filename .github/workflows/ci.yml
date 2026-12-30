@@ -1,8 +1,7 @@
 name: CI
 
+# main only receives pull requests checked here, and a release runs the tests again: no second run after a merge.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
