@@ -1,5 +1,5 @@
 name: Feature request
-description: An idea to make Declic better
+description: An idea to make Phos better
 labels: [enhancement]
 body:
   - type: textarea
@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: How could Declic help?
+      label: How could Phos help?
   - type: textarea
     id: alternatives
     attributes:

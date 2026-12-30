@@ -1,11 +1,11 @@
 #!/bin/bash
-# Builds Declic.
+# Builds Phos.
 #
-#   ./build.sh           build "build/Declic.app"
+#   ./build.sh           build "build/Phos.app"
 #   ./build.sh run       build, then launch the app
 #   ./build.sh install   build, install to /Applications and relaunch (recommended)
 #   ./build.sh test      run the automated tests
-#   ./build.sh dmg       build, then create "build/Declic.dmg"
+#   ./build.sh dmg       build, then create "build/Phos.dmg"
 #   ./build.sh setup-signing   one time only: create the signing certificate and give it to
 #                              GitHub, so GitHub can publish signed releases by itself
 #
@@ -24,8 +24,8 @@ cd "$(dirname "$0")"
 IDENTITY="Declic Signing"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 OPENSSL=/usr/bin/openssl
-APP="build/Declic.app"
-INSTALLED="/Applications/Declic.app"
+APP="build/Phos.app"
+INSTALLED="/Applications/Phos.app"
 BUNDLE_ID="com.lightmaster.declic"
 
 if [[ "${1:-}" == "test" ]]; then
@@ -108,7 +108,7 @@ CNF
 }
 
 make_dmg() {
-    local dmg="build/Declic.dmg"
+    local dmg="build/Phos.dmg"
     rm -f "$dmg"
     if python3 -c "import dmgbuild" 2>/dev/null; then
         # Installer window: large app icon on the left, Applications folder on the right.
@@ -116,14 +116,14 @@ make_dmg() {
         tiffutil -cathidpicheck Branding/dmg-background.png Branding/dmg-background@2x.png \
             -out "$background" >/dev/null 2>&1 || background="Branding/dmg-background.png"
         python3 -m dmgbuild -s Branding/dmg-settings.py -D app="$APP" -D background="$background" \
-            -D icon=Resources/AppIcon.icns "Declic" "$dmg" >/dev/null
+            -D icon=Resources/AppIcon.icns "Phos" "$dmg" >/dev/null
     else
         echo "ℹ️  dmgbuild not found (pip3 install dmgbuild): creating a plain DMG."
         local stage
         stage=$(mktemp -d)
         cp -R "$APP" "$stage/"
         ln -s /Applications "$stage/Applications"
-        hdiutil create -volname "Declic" -srcfolder "$stage" -ov -format UDZO -quiet "$dmg"
+        hdiutil create -volname "Phos" -srcfolder "$stage" -ov -format UDZO -quiet "$dmg"
         rm -rf "$stage"
     fi
     # Only a Developer ID signature helps Gatekeeper; a self-signed one on the DMG would not.
@@ -139,17 +139,17 @@ swift build -c release
 # 2. Assemble the app bundle
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/Declic "$APP/Contents/MacOS/Declic"
+cp .build/release/Phos "$APP/Contents/MacOS/Phos"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Source folder (diagnostic logs in development builds).
 if [[ -z "${RELEASE:-}" ]]; then
-    /usr/libexec/PlistBuddy -c "Add :DeclicSourceDir string $PWD" "$APP/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Add :PhosSourceDir string $PWD" "$APP/Contents/Info.plist"
 fi
 # Public GitHub repository used for automatic updates ("owner/repo").
 GITHUB_REPO="${GITHUB_REPO:-$(cat .github-repo 2>/dev/null | tr -d '[:space:]' || true)}"
 if [[ -n "$GITHUB_REPO" ]]; then
-    /usr/libexec/PlistBuddy -c "Add :DeclicGitHubRepo string $GITHUB_REPO" "$APP/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Add :PhosGitHubRepo string $GITHUB_REPO" "$APP/Contents/Info.plist"
 fi
 
 # 3. Stable signature
@@ -160,7 +160,7 @@ fi
 # Developer ID certificate (distribution): hardened runtime + timestamp, required for notarization.
 EXTRA_SIGN_FLAGS=()
 if [[ "$SIGN_ID" == Developer\ ID* ]]; then
-    EXTRA_SIGN_FLAGS=(--options runtime --timestamp --entitlements Resources/Declic.entitlements)
+    EXTRA_SIGN_FLAGS=(--options runtime --timestamp --entitlements Resources/Phos.entitlements)
 fi
 if ! codesign --force --deep --sign "$SIGN_ID" --identifier "$BUNDLE_ID" ${EXTRA_SIGN_FLAGS[@]+"${EXTRA_SIGN_FLAGS[@]}"} "$APP" 2>/dev/null; then
     echo "⚠️  Could not sign with \"$SIGN_ID\"; using an ad-hoc signature instead (permissions will be asked again)."
@@ -172,12 +172,12 @@ echo "✅ $APP ready (signed with: $SIGN_ID)"
 # 4. Launch / install / package
 case "${1:-}" in
     run)
-        pkill -x Declic 2>/dev/null || true
+        pkill -x Phos 2>/dev/null || true
         sleep 0.4
         open "$APP"
         ;;
     install)
-        pkill -x Declic 2>/dev/null || true
+        pkill -x Phos 2>/dev/null || true
         sleep 0.4
         rm -rf /Applications/D*clic.app   # also removes the old accented name
         ditto "$APP" "$INSTALLED"

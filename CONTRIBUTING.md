@@ -1,14 +1,14 @@
-# Contributing to Declic
+# Contributing to Phos
 
-Thanks for your interest! Declic is a small native macOS app (Swift, macOS 14+), built with
+Thanks for your interest! Phos is a small native macOS app (Swift, macOS 14+), built with
 Swift Package Manager — no Xcode project needed.
 
 ## Build and run
 
 ```sh
-./build.sh install   # build, install /Applications/Declic.app and relaunch
+./build.sh install   # build, install /Applications/Phos.app and relaunch
 ./build.sh test      # run the tests (swift test)
-./build.sh dmg       # build/Declic.dmg
+./build.sh dmg       # build/Phos.dmg
 ```
 
 Permissions the app uses: *Screen Recording*; *Accessibility* for auto-scroll; microphone, camera and speech recognition only when first used. Builds are signed with a local certificate created on the

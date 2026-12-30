@@ -27,7 +27,7 @@ jobs:
 
       - name: Test
         env:
-          DECLIC_SHOTS: ${{ github.workspace }}/shots
+          PHOS_SHOTS: ${{ github.workspace }}/shots
         run: swift test 2>&1 | tee test.log; exit ${PIPESTATUS[0]}
 
       - name: Warnings
@@ -42,11 +42,11 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: declic-ci
+          name: phos-ci
           path: |
             build.log
             test.log
-            build/Declic.dmg
+            build/Phos.dmg
             shots
           if-no-files-found: ignore
 
