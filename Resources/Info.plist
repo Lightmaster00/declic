@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Declic</string>
+	<string>Phos</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -36,12 +36,13 @@
 			<string>com.lightmaster.declic</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>phos</string>
 				<string>declic</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
-	<string>Declic</string>
+	<string>Phos</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
@@ -55,13 +56,13 @@
 		<string>ja</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>Declic</string>
+	<string>Phos</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.4.0</string>
+	<string>1.5.0</string>
 	<key>CFBundleVersion</key>
-	<string>10</string>
+	<string>11</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
@@ -69,18 +70,18 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Declic shows your camera in a bubble while you record your screen.</string>
+	<string>Phos shows your camera in a bubble while you record your screen.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Declic saves your screenshots and recordings to the Desktop.</string>
+	<string>Phos saves your screenshots and recordings to the Desktop.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Declic records your voice with your screen recordings.</string>
+	<string>Phos records your voice with your screen recordings.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Declic creates captions for your recordings, on your Mac.</string>
+	<string>Phos creates captions for your recordings, on your Mac.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 Declic</string>
+	<string>© 2026 Phos</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>Declic needs Screen Recording access to take screenshots and record videos.</string>
+	<string>Phos needs Screen Recording access to take screenshots and record videos.</string>
 </dict>
 </plist>

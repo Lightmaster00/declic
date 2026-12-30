@@ -1,8 +1,8 @@
-# How Declic is built
+# How Phos is built
 
-Declic is one Swift package (`Package.swift`): an executable target in `Sources/Declic`
-and its tests in `Tests/DeclicTests`. `build.sh` turns the executable into a signed
-`Declic.app` with `Resources/Info.plist`.
+Phos is one Swift package (`Package.swift`): an executable target in `Sources/Phos`
+and its tests in `Tests/PhosTests`. `build.sh` turns the executable into a signed
+`Phos.app` with `Resources/Info.plist`.
 
 ## Source files
 
@@ -18,7 +18,7 @@ and its tests in `Tests/DeclicTests`. `build.sh` turns the executable into a sig
 | `EditorModel.swift` | 690 | Annotations (arrows, shapes, text, highlighter, pixelate, steps, crop) and undo. |
 | `History.swift` | 418 | Capture history. |
 | `HotKeys.swift` | 67 | Global shortcuts through the Carbon hot-key API (needs no Accessibility permission). |
-| `Links.swift` | 56 | `declic://` links, to start a capture from another app. |
+| `Links.swift` | 56 | `phos://` links, to start a capture from another app. |
 | `Localization+Editor.swift` | 34 | Strings of the editor and of the links. |
 | `Localization+AllInOne.swift` | 61 | Strings of the All-in-One bar. |
 | `Localization+More.swift` | 193 | More interface strings. |
@@ -54,7 +54,7 @@ interface; screens are checked by hand.
 
 - `.github/workflows/ci.yml`: on every push and pull request, builds the app and runs the tests on a Mac.
 - `.github/workflows/release.yml`: on a push to `main` whose `CFBundleShortVersionString` has no
-  release yet, tests, builds, signs and publishes `Declic.dmg` (downloads) and `Declic.zip`
+  release yet, tests, builds, signs and publishes `Phos.dmg` (downloads) and `Phos.zip`
   (in-app updates). Without the signing secrets it stops with a notice.
 
 ## Updates

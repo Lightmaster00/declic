@@ -1,9 +1,9 @@
-# Declic — brand guide
+# Phos — brand guide
 
 ## Name
-**Declic** — always written without an accent, everywhere (app, website, files, code).
-It comes from the French word *déclic*: the click of a camera shutter, and the moment something
-suddenly makes sense. Lower case in technical places (files, identifiers): `declic`.
+**Phos**: *light* in Greek, and the root of *photo*. Lower case in technical places: `phos`.
+The app was called Declic until 1.4.0; its identifier (`com.lightmaster.declic`), its certificate and its
+data folder keep that name so that updates, permissions and history carry on.
 
 ## Promise
 **Capture, annotate, share — in one click.**
@@ -36,4 +36,4 @@ A viewfinder: four rounded corners with nothing in the middle — what matters i
 
 ## Typography
 SF Pro (the system font) in the app and on the website; headings in *Bold*, *Rounded* for the
-"Declic" name.
+"Phos" name.

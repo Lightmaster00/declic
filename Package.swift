@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Declic",
+    name: "Phos",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "Declic",
-            path: "Sources/Declic",
+            name: "Phos",
+            path: "Sources/Phos",
             linkerSettings: [
                 .linkedFramework("ScreenCaptureKit"),
                 .linkedFramework("Carbon"),
@@ -15,9 +15,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "DeclicTests",
-            dependencies: ["Declic"],
-            path: "Tests/DeclicTests"
+            name: "PhosTests",
+            dependencies: ["Phos"],
+            path: "Tests/PhosTests"
         ),
     ]
 )

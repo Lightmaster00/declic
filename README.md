@@ -1,16 +1,16 @@
-# Declic
+# Phos
 
 **Capture, annotate, share — in one click.**
 Screenshots, scrolling capture, video and GIF recording for macOS 14+.
 A native app (Swift, ScreenCaptureKit), **free and open source** (MIT): everything stays on your Mac.
 
-**[Download Declic](https://github.com/Lightmaster00/declic/releases/latest/download/Declic.dmg)** · [Website](https://lightmaster00.github.io/declic/) · [All releases](https://github.com/Lightmaster00/declic/releases)
+**[Download Phos](https://github.com/Lightmaster00/phos/releases/latest/download/Phos.dmg)** · [Website](https://lightmaster00.github.io/phos/) · [All releases](https://github.com/Lightmaster00/phos/releases)
 
 ![Icon](Branding/icon-256.png)
 
 ## Install
 
-1. Download `Declic.dmg`, open it and drag **Declic** into *Applications*.
+1. Download `Phos.dmg`, open it and drag **Phos** into *Applications*.
 2. On first launch, macOS may say the app comes from an unidentified developer:
    open *System Settings › Privacy & Security* and click **Open Anyway**.
 3. Allow *Screen Recording* (and *Accessibility* for auto-scroll). The microphone, camera and
@@ -42,7 +42,7 @@ Every shortcut can be changed in **Settings › Shortcuts**.
   pixelate, numbered steps, crop; everything stays movable, resizable and editable; undo / redo, zoom (pinch, ⌘+ / ⌘− / ⌘0 / ⌘1, Space + drag).
 - **Beautify**: gradient or solid background, padding, rounded corners, shadow and aspect ratio,
   shown live in the editor and applied when copying or saving.
-- **Scrolling capture**: Declic finds the area that scrolls under your pointer (ignoring toolbars and
+- **Scrolling capture**: Phos finds the area that scrolls under your pointer (ignoring toolbars and
   other panes) and stitches the content. Auto-scroll requires the *Accessibility* permission.
 - **Recording**: resizable area, countdown, cursor and clicks, GIF export; microphone, system sound
   and a movable camera bubble (options button of the recording bar).
@@ -51,19 +51,19 @@ Every shortcut can be changed in **Settings › Shortcuts**.
   click ripples, backgrounds, padding, rounded corners, shadow, aspect ratios (16:9, 1:1, 9:16…),
   on-device captions (burned in, or exported as `.srt`), export as MP4 or GIF up to 4K at 60 fps.
   Projects are kept in `~/Library/Application Support/Declic/Studio` (menu › *Open Studio Project…*).
-- **Links**: `declic://capture-area`, `capture-previous-area`, `capture-fullscreen`, `capture-window`
+- **Links**: `phos://capture-area`, `capture-previous-area`, `capture-fullscreen`, `capture-window`
   (these four accept `?then=copy` or `?then=save`), `all-in-one`, `capture-scrolling`, `capture-text`,
-  `record`, `history`, `annotate-clipboard` — to start Declic from Raycast, Shortcuts or a script.
+  `record`, `history`, `annotate-clipboard` — to start Phos from Raycast, Shortcuts or a script.
 - **History**: every capture and video, with copy, save, annotate and delete.
 - **Updates**: offered automatically as soon as a new version is published.
 
 ## Development
 
 ```bash
-./build.sh install   # build, install /Applications/Declic.app and relaunch
+./build.sh install   # build, install /Applications/Phos.app and relaunch
 ./build.sh test      # automated tests
 ./build.sh run       # launch the build/ copy without installing it
-./build.sh dmg       # build/Declic.dmg
+./build.sh dmg       # build/Phos.dmg
 ```
 
 - **Permissions are kept**: builds are signed with the "Declic Signing" certificate from your
@@ -79,8 +79,8 @@ Releases are built and published by GitHub automatically
 ([Release workflow](.github/workflows/release.yml)):
 
 1. Change `CFBundleShortVersionString` in `Resources/Info.plist` (e.g. `1.0.1`) and push to `main`.
-2. GitHub tests the app, builds and signs it, and publishes `Declic.dmg` (downloads) and
-   `Declic.zip` (in-app updates) on the [Releases](https://github.com/Lightmaster00/declic/releases) page.
+2. GitHub tests the app, builds and signs it, and publishes `Phos.dmg` (downloads) and
+   `Phos.zip` (in-app updates) on the [Releases](https://github.com/Lightmaster00/phos/releases) page.
 
 Installed copies check for updates at launch and every 24 hours (can be turned off in
 Settings › General) and offer *Install and Restart*.
@@ -97,7 +97,7 @@ Contributions are welcome: open an *issue* to report a bug or suggest an idea, o
 ## Project layout
 
 ```
-Sources/Declic/
+Sources/Phos/
   App.swift / AppDelegate.swift   entry point, menu bar menu, shortcuts
   Brand.swift                     colors and menu bar icon
   Capturer.swift                  ScreenCaptureKit + capture orchestration
@@ -112,11 +112,11 @@ Sources/Declic/
   Updater.swift                   updates from GitHub releases
   Localization*.swift             interface strings (5 languages)
   UIComponents.swift / Util.swift
-Tests/DeclicTests/                tests (stitching, pane detection, versions, gallery layout)
+Tests/PhosTests/                tests (stitching, pane detection, versions, gallery layout)
 Branding/                         icon and brand guide (BRAND.md)
 site/                             website (published with GitHub Pages)
 ```
 
 ## License
 
-MIT — see [LICENSE](LICENSE). The "Declic" name and icon identify this project.
+MIT — see [LICENSE](LICENSE). The "Phos" name and icon identify this project.

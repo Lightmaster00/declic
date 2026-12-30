@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- **Declic is now called Phos.** Same app: your settings and permissions are kept, and so are your
+  history and projects. Links now start with `phos://`; `declic://` still works.
+  The file in *Applications* renames itself at the first launch.
+
 ## 1.4.0
 
 - Editor: **resize any annotation** with its handles (ends of an arrow, corners of a shape, size of a
